@@ -111,6 +111,13 @@
 
 ---
 
+## 30. Dashboard build — `comtradeAllowsReplies` (2026-12-02)
+
+- `npm run build` je padao u `CampaignMessagingTab.tsx`: poruka zašto nema „Enable replies“ zvala je `comtradeAllowsReplies`, a promenljiva nije bila deklarisana.
+- Vraćeno: tačno za tekst, sliku i anketu. Tada tekst kaže da pošiljalac nije dvosmeran; za fajl, video, karusel i šablon kaže da Comtrade ne prima tekstualni odgovor.
+
+---
+
 ## 29. API — lista odjavljenih i blokiranih brojeva (2026-12-02)
 
 - `GET /api/Message/blocked?companyId=&apiPassword=` vraća telefone kompanije kojima je `is_unsubscribed` ili `is_blacklisted`. Isti broj se spaja u jedan red.

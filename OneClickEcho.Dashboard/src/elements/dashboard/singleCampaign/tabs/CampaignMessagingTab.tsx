@@ -135,6 +135,10 @@ export function CampaignMessagingTab({ formData, setFormData }: ICampaignMessagi
         (sender) => sender.type === SenderType.Viber && sender.name === formData.viberSender
     );
     const senderIsTwoWay = selectedViberSender?.isTwoWay === true;
+    const comtradeAllowsReplies =
+        viberContentKind === CampaignViberContentKind.Text ||
+        viberContentKind === CampaignViberContentKind.Image ||
+        viberContentKind === CampaignViberContentKind.Survey;
     const showEnableReplies =
         !!formData.isViber &&
         senderIsTwoWay &&
