@@ -67,6 +67,9 @@ public class ApiMessage : AggregateRoot<ApiMessageId>
     public string? Sender { get; set; }
 
     public bool IsSent { get; set; } = false;
+
+    /// <summary>Two-way sender: poll AnswersById and open a Viber session when the recipient replies.</summary>
+    public bool IsViberReceivable { get; set; }
     
     public bool HasSmsFallback { get; set; }
 

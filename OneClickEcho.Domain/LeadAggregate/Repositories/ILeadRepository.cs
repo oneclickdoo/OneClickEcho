@@ -27,6 +27,9 @@ public interface ILeadRepository : IRepository<Lead, LeadId>
 
     public Task<List<Lead>> GetAllByCompanyId(CompanyId companyId, CancellationToken cancellationToken = default);
 
+    /// <summary>Leads of this company that are unsubscribed, blacklisted, or both.</summary>
+    Task<List<BlockedLeadPhone>> GetBlockedPhonesAsync(CompanyId companyId, CancellationToken cancellationToken = default);
+
     public Task<List<Lead>> GetAllInLeadIdList(CompanyId companyId, List<LeadId> leadIds, CancellationToken cancellationToken = default);
 
     public Task<List<Lead>> GetAllByCollectionIdAsync(LeadCollectionId leadCollectionId, CancellationToken cancellationToken = default);
@@ -37,3 +40,5 @@ public interface ILeadRepository : IRepository<Lead, LeadId>
     
     void Delete(Lead lead);
 }
+
+public sealed record BlockedLeadPhone(string PhoneNumber, bool IsUnsubscribed, bool IsBlacklisted);

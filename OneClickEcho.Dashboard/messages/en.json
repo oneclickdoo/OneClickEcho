@@ -910,7 +910,8 @@
       },
       "filters": {
         "phonePlaceholder": "phone"
-      }
+      },
+      "openSessions": "Sessions and replies for this number"
     }
   },
   "Companies": {

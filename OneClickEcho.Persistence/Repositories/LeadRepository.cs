@@ -74,6 +74,15 @@ public class LeadRepository(ApplicationDbContext dbContext) : ILeadRepository
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<List<BlockedLeadPhone>> GetBlockedPhonesAsync(CompanyId companyId, CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.Set<Lead>()
+            .AsNoTracking()
+            .Where(x => x.CompanyId == companyId && (x.IsUnsubscribed || x.IsBlacklisted))
+            .Select(x => new BlockedLeadPhone(x.PhoneNumber, x.IsUnsubscribed, x.IsBlacklisted))
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<List<Lead>> GetAllInLeadIdList(CompanyId companyId, List<LeadId> leadIds, CancellationToken cancellationToken = default)
     {
         return await _dbContext.Set<Lead>()

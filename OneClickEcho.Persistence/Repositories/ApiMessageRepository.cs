@@ -49,6 +49,18 @@ namespace OneClickEcho.Persistence.Repositories
                 .ToListAsync(cancellationToken);
         }
 
+        public async Task<List<ApiMessage>> GetReceivableApiMessages(DateTime startDate, CancellationToken cancellationToken = default)
+        {
+            return await _dbContext.ApiMessages
+                .Where(m => m.IsViberReceivable && m.MessageType == ApiMessageType.Viber && m.ViberMessageId > 0)
+                .Where(m => m.CreatedAt.ToUniversalTime() >= startDate.ToUniversalTime())
+                .Where(m =>
+                    m.ViberStatus == CampaignLeadViberStatus.Delivered ||
+                    m.ViberStatus == CampaignLeadViberStatus.Seen ||
+                    m.ViberStatus == CampaignLeadViberStatus.Clicked)
+                .ToListAsync(cancellationToken);
+        }
+
         public async Task<ApiMessage?> FindIdenticalSameDayAsync(
             CompanyId companyId,
             string phoneNumber,

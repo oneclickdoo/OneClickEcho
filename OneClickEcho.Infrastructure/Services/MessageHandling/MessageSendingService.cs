@@ -12,6 +12,7 @@ using OneClickEcho.Domain.CampaignAggregate.Repositories;
 using OneClickEcho.Domain.CampaignAggregate.ValueObjects;
 using OneClickEcho.Domain.CampaignLeadAggregate.Repositories;
 using OneClickEcho.Domain.Common.Repositories;
+using OneClickEcho.Domain.CompanyAggregate.Enums;
 using OneClickEcho.Domain.CompanyAggregate.Repositories;
 using OneClickEcho.Domain.Common;
 using OneClickEcho.Domain.CompanyAggregate.ValueObjects;
@@ -32,7 +33,8 @@ public class MessageSendingService(ICampaignRepository campaignRepository,
     ICompanyRepository companyRepository, IApiMessageRepository apiMessageRepository, IStringTemplatingService stringTemplatingService,
     IHttpClientFactory httpClientFactory, IUnitOfWork unitOfWork,
     IOptions<ViberSettings> viberSettings, IOptions<PublicUploadsSettings> publicUploadsSettings,
-    ISchedulerFactory schedulerFactory, IViberTemplateRepository viberTemplateRepository) : IMessageSendingService
+    ISchedulerFactory schedulerFactory, IViberTemplateRepository viberTemplateRepository,
+    ISenderRepository senderRepository) : IMessageSendingService
 {
     private readonly ICampaignRepository _campaignRepository = campaignRepository;
     private readonly ILeadRepository _leadRepository = leadRepository;
@@ -46,6 +48,33 @@ public class MessageSendingService(ICampaignRepository campaignRepository,
     private readonly IOptions<PublicUploadsSettings> _publicUploadsSettings = publicUploadsSettings;
     private readonly ISchedulerFactory _schedulerFactory = schedulerFactory;
     private readonly IViberTemplateRepository _viberTemplateRepository = viberTemplateRepository;
+    private readonly ISenderRepository _senderRepository = senderRepository;
+
+    private async Task<bool> IsTwoWayViberSenderAsync(CompanyId companyId, string? senderName)
+    {
+        if (string.IsNullOrWhiteSpace(senderName))
+        {
+            return false;
+        }
+
+        string name = senderName.Trim();
+        List<Domain.CompanyAggregate.Entities.Sender> senders =
+            await _senderRepository.GetAllByCompanyIdAsync(companyId);
+        return senders.Any(sender =>
+            sender.Type == SenderType.Viber &&
+            sender.IsTwoWay &&
+            string.Equals(sender.Name.Trim(), name, StringComparison.Ordinal));
+    }
+
+    private async Task<HashSet<string>> TwoWaySenderNamesAsync(CompanyId companyId)
+    {
+        List<Domain.CompanyAggregate.Entities.Sender> senders =
+            await _senderRepository.GetAllByCompanyIdAsync(companyId);
+        return senders
+            .Where(sender => sender.Type == SenderType.Viber && sender.IsTwoWay)
+            .Select(sender => sender.Name.Trim())
+            .ToHashSet(StringComparer.Ordinal);
+    }
 
     /// <summary>Public base for <c>/uploads/…</c> files. Comtrade fetches video/image from this host; wrong or legacy default → delivery substatus 28 (file not permitted). Set <c>PublicUploads:BaseUrl</c> (e.g. <c>https://viber.oneclick.rs/uploads</c>).</summary>
     private string ViberMediaPublicBaseUrl =>
@@ -166,6 +195,13 @@ public class MessageSendingService(ICampaignRepository campaignRepository,
         // Viber channel
         if (campaign.IsViber && !smsOnlyForProvidedLeads)
         {
+            bool senderIsTwoWay = await IsTwoWayViberSenderAsync(campaign.CompanyId, campaign.ViberSender);
+            if (senderIsTwoWay && !campaign.IsViberReceivable)
+            {
+                campaign.IsViberReceivable = true;
+                await _unitOfWork.SaveChangesAsync();
+            }
+
             await ViberSendingService.SendViberMessagesToLeads(
                 campaign,
                 leads,
@@ -175,7 +211,8 @@ public class MessageSendingService(ICampaignRepository campaignRepository,
                 _campaignLeadRepository,
                 _stringTemplatingService,
                 _unitOfWork,
-                _viberTemplateRepository);
+                _viberTemplateRepository,
+                senderIsTwoWay);
         }
 
         // SMS channel
@@ -206,13 +243,15 @@ public class MessageSendingService(ICampaignRepository campaignRepository,
 
         if (messageType == ApiMessageType.Viber)
         {
+            HashSet<string> twoWaySenders = await TwoWaySenderNamesAsync(companyId);
             await ViberSendingService.SendApiViberMessages(
                 allowed,
                 _httpClientFactory,
                 _viberSettings,
                 ViberMediaPublicBaseUrl,
                 _unitOfWork,
-                _viberTemplateRepository);
+                _viberTemplateRepository,
+                twoWaySenders);
         }
         else if (messageType == ApiMessageType.Sms)
         {
@@ -260,13 +299,15 @@ public class MessageSendingService(ICampaignRepository campaignRepository,
         // Viber channel
         if (campaign.IsViber)
         {
+            bool senderIsTwoWay = await IsTwoWayViberSenderAsync(campaign.CompanyId, campaign.ViberSender);
             await ViberSendingService.SendViberMessagesToTestPhoneNumbers(
                 campaign,
                 testMessage,
                 _httpClientFactory,
                 _viberSettings,
                 ViberMediaPublicBaseUrl,
-                _viberTemplateRepository);
+                _viberTemplateRepository,
+                senderIsTwoWay);
         }
 
         // SMS channel

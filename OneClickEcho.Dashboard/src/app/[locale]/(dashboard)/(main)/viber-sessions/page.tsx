@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 
 import { useAuth } from "@/context/AuthContext";
@@ -57,9 +57,17 @@ export default function ViberSessionsPage() {
     const [senderFilter, setSenderFilter] = useState("");
     const [statusFilter, setStatusFilter] = useState<"all" | "open" | "closed">("all");
     const [campaignFilter, setCampaignFilter] = useState("");
+    const openedFromQuery = useRef(false);
     const [text, setText] = useState("");
     const [media, setMedia] = useState("");
     const [kind, setKind] = useState(0);
+
+    useEffect(() => {
+        const phone = new URLSearchParams(window.location.search).get("phone");
+        if (!phone) return;
+        setPhoneQuery(phone);
+        openedFromQuery.current = true;
+    }, []);
 
     useEffect(() => {
         const timer = window.setTimeout(() => setDebouncedPhone(phoneQuery.trim()), 300);
@@ -128,6 +136,14 @@ export default function ViberSessionsPage() {
             setSelected(null);
         }
     }, [selected, visibleRows]);
+
+    useEffect(() => {
+        if (!openedFromQuery.current || !debouncedPhone || phoneQuery.trim() !== debouncedPhone || visibleRows.length === 0) {
+            return;
+        }
+        setSelected(visibleRows[0].id);
+        openedFromQuery.current = false;
+    }, [debouncedPhone, phoneQuery, visibleRows]);
 
     const opener = current?.messages.find((message) => message.campaignName)?.campaignName;
 

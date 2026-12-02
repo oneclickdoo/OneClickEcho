@@ -135,27 +135,22 @@ export function CampaignMessagingTab({ formData, setFormData }: ICampaignMessagi
         (sender) => sender.type === SenderType.Viber && sender.name === formData.viberSender
     );
     const senderIsTwoWay = selectedViberSender?.isTwoWay === true;
-    const comtradeAllowsReplies =
-        viberContentKind === CampaignViberContentKind.Text ||
-        viberContentKind === CampaignViberContentKind.Image ||
-        viberContentKind === CampaignViberContentKind.Survey;
     const showEnableReplies =
         !!formData.isViber &&
         senderIsTwoWay &&
-        comtradeAllowsReplies &&
         !(formData.isTransactional as boolean);
 
     useEffect(() => {
         if (formData.status !== CampaignStatus.Draft) {
             return;
         }
-        if (viberContentKind === CampaignViberContentKind.Survey && senderIsTwoWay) {
+        if (showEnableReplies) {
             if (!formData.isViberReceivable) {
                 handleChange("isViberReceivable", true);
             }
             return;
         }
-        if (!showEnableReplies && formData.isViberReceivable) {
+        if (formData.isViberReceivable) {
             handleChange("isViberReceivable", false);
         }
         // handleChange is recreated each render; the flags above decide when the value must change.
@@ -279,13 +274,9 @@ export function CampaignMessagingTab({ formData, setFormData }: ICampaignMessagi
                 sender.name === formData.viberSender &&
                 sender.isTwoWay
         );
-        const nextAllowsReplies =
-            kind === CampaignViberContentKind.Text ||
-            kind === CampaignViberContentKind.Image ||
-            kind === CampaignViberContentKind.Survey;
-        if (kind === CampaignViberContentKind.Survey && nextSenderTwoWay) {
+        if (nextSenderTwoWay && !(formData.isTransactional as boolean)) {
             handleChange("isViberReceivable", true as any);
-        } else if (!nextAllowsReplies || !nextSenderTwoWay) {
+        } else if (!nextSenderTwoWay) {
             handleChange("isViberReceivable", false as any);
         }
 
@@ -778,14 +769,9 @@ export function CampaignMessagingTab({ formData, setFormData }: ICampaignMessagi
                                                 sender.name === viberSender &&
                                                 sender.isTwoWay
                                         );
-                                        const kind = formData.viberContentKind ?? CampaignViberContentKind.Text;
-                                        const allows =
-                                            kind === CampaignViberContentKind.Text ||
-                                            kind === CampaignViberContentKind.Image ||
-                                            kind === CampaignViberContentKind.Survey;
-                                        if (kind === CampaignViberContentKind.Survey && nextTwoWay) {
+                                        if (nextTwoWay && !(formData.isTransactional as boolean)) {
                                             handleChange("isViberReceivable", true as any);
-                                        } else if (!nextTwoWay || !allows) {
+                                        } else if (!nextTwoWay) {
                                             handleChange("isViberReceivable", false as any);
                                         }
                                     }}
@@ -1216,11 +1202,9 @@ export function CampaignMessagingTab({ formData, setFormData }: ICampaignMessagi
                                     disabled={
                                         !formData.isViber ||
                                         formData.status !== CampaignStatus.Draft ||
-                                        viberContentKind === CampaignViberContentKind.Survey
+                                        senderIsTwoWay
                                     }
-                                    checked={
-                                        viberContentKind === CampaignViberContentKind.Survey || formData.isViberReceivable
-                                    }
+                                    checked={senderIsTwoWay || formData.isViberReceivable}
                                     onCheckedChange={(checked) => handleChange("isViberReceivable", !!checked as any)}
                                 />
                                 <Label>

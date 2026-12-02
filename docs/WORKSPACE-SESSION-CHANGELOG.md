@@ -111,6 +111,24 @@
 
 ---
 
+## 29. API — lista odjavljenih i blokiranih brojeva (2026-12-02)
+
+- `GET /api/Message/blocked?companyId=&apiPassword=` vraća telefone kompanije kojima je `is_unsubscribed` ili `is_blacklisted`. Isti broj se spaja u jedan red.
+- **Fajlovi:** `GetBlockedPhonesHandler.cs`, `LeadRepository.cs`, `ApiMessageController.cs`.
+
+## 28. Dvosmerni pošiljalac šalje 206–210 i uključuje odgovore (2026-12-02)
+
+- Ako je Viber pošiljalac `is_two_way`, tekst ide kao 206, slika 207, tekst+slika+dugme 208, tekst+dugme 209, video+tekst+dugme 210. Anketa ostaje 801, fajl 220, karusel 901, šablon 1702.
+- Kampanja pri slanju upisuje `is_viber_receivable`. API za taj pošiljalac upisuje `api_messages.is_viber_receivable` i odgovor iz AnswersById otvara sesiju.
+- Kolona: `ALTER TABLE public.api_messages ADD COLUMN IF NOT EXISTS is_viber_receivable boolean NOT NULL DEFAULT false;`
+- **Fajlovi:** `ViberService.cs`, `ViberSendingService.cs`, `MessageSendingService.cs`, `SendApiMessageHandler.cs`, `ViberDeliveryService.cs`, `CampaignMessagingTab.tsx`, migracija `20261202130000_AddApiMessageIsViberReceivable`.
+
+## 27. API poruke — link ka sesijama dvosmernog pošiljaoca (2026-12-02)
+
+- U tabeli API poruka telefon je link samo kad je Viber pošiljalac označen kao dvosmeran. Vodi na Viber sesije sa tim brojem i otvara prvu nit, gde se vide odgovori.
+- Običan tekst i dalje ide kao Comtrade 106. Tipovi 206–210 se ne šalju. Anketa 801 vraća izbor preko AnswersById.
+- **Fajlovi:** `ApiMessagesTable.tsx`, `viber-sessions/page.tsx`, `messages/sr.json`, `messages/en.json`.
+
 ## 26. CSV kolekcije — samo PhoneNumber (2026-11-09)
 
 - `UploadAndAssignLeads` je vraćao 500 kad CSV ima samo kolonu `PhoneNumber`, jer je čitač tražio sve kolone iz šablona.

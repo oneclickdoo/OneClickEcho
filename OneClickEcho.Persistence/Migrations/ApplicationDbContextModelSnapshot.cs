@@ -206,6 +206,10 @@ namespace OneClickEcho.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_sent");
 
+                    b.Property<bool>("IsViberReceivable")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_viber_receivable");
+
                     b.Property<string>("Message")
                         .IsRequired()
                         .HasColumnType("text")

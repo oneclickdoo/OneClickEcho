@@ -910,7 +910,8 @@
       },
       "filters": {
         "phonePlaceholder": "telefonu"
-      }
+      },
+      "openSessions": "Sesije i odgovori za ovaj broj"
     }
   },
   "Companies": {

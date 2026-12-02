@@ -6,6 +6,7 @@ using OneClickEcho.App.Infrastructure.Utils;
 using OneClickEcho.Application.ApiMessage.Commands.SendApiMessage;
 using OneClickEcho.Application.ApiMessage.Queries.GetApiMessageStatus;
 using OneClickEcho.Application.ApiMessage.Queries.GetApiMessages;
+using OneClickEcho.Application.Lead.Queries.GetBlockedPhones;
 using OneClickEcho.Domain.Common.Shared;
 
 namespace OneClickEcho.App.Controllers;
@@ -58,6 +59,28 @@ public class ApiMessageController(IMediator mediator) : ApiController(mediator)
                 return NotFound(response.Error);
             }
 
+            return Unauthorized(response.Error);
+        }
+
+        return Ok(response.Value);
+    }
+
+    /// <summary>
+    /// Phones this company must not message: unsubscribed, blacklisted, or both.
+    /// Same auth as Send: companyId + apiPassword.
+    /// </summary>
+    [HttpGet("blocked"), IgnoreAntiforgeryToken, Produces("application/json")]
+    public async Task<IActionResult> GetBlockedPhones(
+        [FromQuery] Guid companyId,
+        [FromQuery] string apiPassword,
+        CancellationToken cancellationToken)
+    {
+        Result<GetBlockedPhonesResponse> response = await Mediator.Send(
+            new GetBlockedPhonesQuery(companyId, apiPassword ?? string.Empty),
+            cancellationToken);
+
+        if (!response.IsSuccess)
+        {
             return Unauthorized(response.Error);
         }
 

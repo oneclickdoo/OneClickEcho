@@ -7,6 +7,7 @@ using OneClickEcho.Application.Common.Services.ViberService.Response.Common;
 using OneClickEcho.Application.Common.Services.ViberService.Response.Enum;
 using OneClickEcho.Application.Common.Viber;
 using OneClickEcho.Domain.ApiMessageAggregate;
+using OneClickEcho.Domain.ApiMessageAggregate.Repositories;
 using OneClickEcho.Domain.CampaignAggregate;
 using OneClickEcho.Domain.CampaignAggregate.Repositories;
 using OneClickEcho.Domain.CampaignAggregate.ValueObjects;
@@ -626,7 +627,8 @@ namespace OneClickEcho.Infrastructure.Services.MessageHandling.Viber
             IHttpClientFactory httpClientFactory,
             IOptions<ViberSettings> viberSettings,
             IUnitOfWork unitOfWork,
-            IViberSessionRepository sessionRepository)
+            IViberSessionRepository sessionRepository,
+            IApiMessageRepository apiMessageRepository)
         {
             List<Campaign> last49HoursViberTwoWayCampaigns = await campaignRepository.GetLast49HoursViberTwoWayCampaigns();
 
@@ -718,6 +720,46 @@ namespace OneClickEcho.Infrastructure.Services.MessageHandling.Viber
             await unitOfWork.SaveChangesAsync();
 
             HashSet<long> alreadyAsked = campaignLeads.Select(x => x.ViberMessageId).ToHashSet();
+            List<ApiMessage> receivableApiMessages = await apiMessageRepository.GetReceivableApiMessages(DateTime.UtcNow.AddHours(-48));
+            List<ApiMessage> apiToAsk = receivableApiMessages
+                .Where(m => m.ViberMessageId > 0 && !alreadyAsked.Contains(m.ViberMessageId))
+                .ToList();
+
+            for (int i = 0; i < apiToAsk.Count; i += MAX_RECORDS_PER_REQUEST)
+            {
+                List<ApiMessage> chunk = apiToAsk.GetRange(i, Math.Min(MAX_RECORDS_PER_REQUEST, apiToAsk.Count - i));
+                AnswerViberMessageResponseDto? apiResponse = await viberService.AnswersById(new AnswerViberMessageDto
+                {
+                    UserCredentials = credentials,
+                    IDList = chunk.Select(m => m.ViberMessageId).ToList()
+                });
+
+                if (apiResponse is null)
+                {
+                    continue;
+                }
+
+                foreach (ViberAnswer entry in apiResponse.ViberAnswers ?? [])
+                {
+                    ApiMessage? apiMessage = chunk.FirstOrDefault(m => m.ViberMessageId == entry.MessageId);
+                    if (apiMessage is null ||
+                        string.IsNullOrWhiteSpace(apiMessage.Sender) ||
+                        string.IsNullOrWhiteSpace(entry.MSISDN))
+                    {
+                        continue;
+                    }
+
+                    await sessionRepository.RecordInboundAsync(
+                        apiMessage.CompanyId,
+                        apiMessage.Sender,
+                        entry.MSISDN,
+                        entry.MessageText,
+                        entry.MessageToken,
+                        entry.Received);
+                    alreadyAsked.Add(entry.MessageId);
+                }
+            }
+
             List<long> sessionIds = (await sessionRepository.GetRecentOutboundMessageIdsAsync(DateTime.UtcNow.AddHours(-49)))
                 .Where(id => !alreadyAsked.Contains(id))
                 .ToList();

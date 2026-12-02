@@ -13,6 +13,9 @@ public interface IApiMessageRepository : IRepository<ApiMessage, ApiMessageId>
     Task<List<ApiMessage>> GetUnsentApiMessages(DateTime startDate, CancellationToken cancellationToken = default);
     Task<List<ApiMessage>> GetSentApiMessages(DateTime startDate, CancellationToken cancellationToken = default);
 
+    /// <summary>Sent API Viber messages whose sender was two-way, still inside the answer window.</summary>
+    Task<List<ApiMessage>> GetReceivableApiMessages(DateTime startDate, CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Same company + phone + channel + content (text/media/button/sender) within [dayStartUtc, dayEndUtc).
     /// </summary>

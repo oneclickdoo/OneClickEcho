@@ -60,6 +60,16 @@ namespace OneClickEcho.Infrastructure.Services.MessageHandling.Viber
             return string.IsNullOrEmpty(name) ? "file" : name;
         }
 
+        private static void ApplyTwoWayType(ViberMessage message, bool senderIsTwoWay)
+        {
+            if (!senderIsTwoWay)
+            {
+                return;
+            }
+
+            message.MessageType = ViberService.PromoteToTwoWay(message.MessageType);
+        }
+
         private static async Task<ViberTemplate?> LoadTemplateAsync(IViberTemplateRepository repository, Guid? id)
         {
             if (id is null)
@@ -77,7 +87,8 @@ namespace OneClickEcho.Infrastructure.Services.MessageHandling.Viber
             IHttpClientFactory httpClientFactory,
             IOptions<ViberSettings> viberSettings,
             string mediaPublicBaseUrl,
-            IViberTemplateRepository templateRepository)
+            IViberTemplateRepository templateRepository,
+            bool senderIsTwoWay = false)
         {
             // Setup HTTP request
             HttpClient httpClient = httpClientFactory.CreateClient("ViberHttpClient");
@@ -365,6 +376,7 @@ namespace OneClickEcho.Infrastructure.Services.MessageHandling.Viber
                             throw new Exception("Unhandled message type");
                     }
 
+                    ApplyTwoWayType(viberMessage, senderIsTwoWay);
                     ViberOutboundEnricher.Apply(
                         viberMessage,
                         campaign.ViberMedia,
@@ -402,7 +414,8 @@ namespace OneClickEcho.Infrastructure.Services.MessageHandling.Viber
             ICampaignLeadRepository campaignLeadRepository,
             IStringTemplatingService stringTemplatingService,
             IUnitOfWork unitOfWork,
-            IViberTemplateRepository templateRepository)
+            IViberTemplateRepository templateRepository,
+            bool senderIsTwoWay = false)
         {
             // Setup HTTP request
             HttpClient httpClient = httpClientFactory.CreateClient("ViberHttpClient");
@@ -753,6 +766,7 @@ namespace OneClickEcho.Infrastructure.Services.MessageHandling.Viber
                             throw new Exception("Unhandled message type");
                     }
 
+                    ApplyTwoWayType(viberMessage, senderIsTwoWay);
                     ViberOutboundEnricher.Apply(
                         viberMessage,
                         campaign.ViberMedia,
@@ -849,7 +863,8 @@ namespace OneClickEcho.Infrastructure.Services.MessageHandling.Viber
             IOptions<ViberSettings> viberSettings,
             string mediaPublicBaseUrl,
             IUnitOfWork unitOfWork,
-            IViberTemplateRepository templateRepository)
+            IViberTemplateRepository templateRepository,
+            IReadOnlySet<string>? twoWaySenders = null)
         {
             HttpClient httpClient = httpClientFactory.CreateClient("ViberHttpClient");
 
@@ -1084,6 +1099,10 @@ namespace OneClickEcho.Infrastructure.Services.MessageHandling.Viber
                             throw new Exception("Unhandled message type");
                     }
 
+                    bool apiSenderTwoWay = twoWaySenders is not null
+                        && !string.IsNullOrWhiteSpace(apiMessage.Sender)
+                        && twoWaySenders.Contains(apiMessage.Sender.Trim());
+                    ApplyTwoWayType(viberMessage, apiSenderTwoWay || apiMessage.IsViberReceivable);
                     ViberOutboundEnricher.Apply(
                         viberMessage,
                         apiMessage.ViberMedia,

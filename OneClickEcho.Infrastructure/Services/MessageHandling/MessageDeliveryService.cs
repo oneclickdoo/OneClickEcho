@@ -65,7 +65,8 @@ public class MessageDeliveryService(ICampaignRepository campaignRepository,
             _httpClientFactory,
             _viberSettings,
             _unitOfWork,
-            _viberSessionRepository);
+            _viberSessionRepository,
+            _apiMessageRepository);
     }
 
     public async Task GetApiMessagesDelivery()

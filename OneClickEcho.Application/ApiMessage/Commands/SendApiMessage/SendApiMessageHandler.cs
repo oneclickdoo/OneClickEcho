@@ -4,12 +4,18 @@ using OneClickEcho.Domain.ApiMessageAggregate.Repositories;
 using OneClickEcho.Domain.CampaignLeadAggregate.Enums;
 using OneClickEcho.Domain.Common.Repositories;
 using OneClickEcho.Domain.Common.Shared;
+using OneClickEcho.Domain.ApiMessageAggregate.Enums;
+using OneClickEcho.Domain.CompanyAggregate.Enums;
 using OneClickEcho.Domain.CompanyAggregate.Repositories;
 using OneClickEcho.Domain.CompanyAggregate.ValueObjects;
 
 namespace OneClickEcho.Application.ApiMessage.Commands.SendApiMessage;
 
-public class SendApiMessageHandler(IApiMessageRepository apiMessageRepository, ICompanyRepository companyRepository, IUnitOfWork unitOfWork)
+public class SendApiMessageHandler(
+    IApiMessageRepository apiMessageRepository,
+    ICompanyRepository companyRepository,
+    ISenderRepository senderRepository,
+    IUnitOfWork unitOfWork)
     : ICommandHandler<SendApiMessageCommand, SendApiMessageResponse>
 {
     public static readonly Error DuplicateSameDay = new(
@@ -81,6 +87,17 @@ public class SendApiMessageHandler(IApiMessageRepository apiMessageRepository, I
             viberTemplateId: request.ViberTemplateId,
             viberTemplateParamsJson: request.ViberTemplateParamsJson
         );
+
+        if (request.ApiMessageType == ApiMessageType.Viber && !string.IsNullOrWhiteSpace(request.Sender))
+        {
+            string senderName = request.Sender.Trim();
+            List<Domain.CompanyAggregate.Entities.Sender> senders =
+                await senderRepository.GetAllByCompanyIdAsync(companyId, cancellationToken);
+            apiMessage.IsViberReceivable = senders.Any(sender =>
+                sender.Type == SenderType.Viber &&
+                sender.IsTwoWay &&
+                string.Equals(sender.Name.Trim(), senderName, StringComparison.Ordinal));
+        }
 
         apiMessage.ViberStatus = CampaignLeadViberStatus.None;
         apiMessage.ViberStatusDescription = CampaignLeadViberStatusDescriptions.ForQueued();

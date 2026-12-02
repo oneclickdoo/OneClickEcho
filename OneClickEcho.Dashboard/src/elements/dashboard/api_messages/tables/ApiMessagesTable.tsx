@@ -1,4 +1,5 @@
 import { forwardRef, useImperativeHandle, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 
 import {
     ColumnDef,
@@ -25,7 +26,9 @@ import { DataTableColumnHeader } from "@/components/data-table/DataTableColumnHe
 import { Badge } from "@/components/tremor/Badge";
 import { DataTablePagination } from "@/components/data-table/DataTablePagination";
 import { fetchApiMessagesData } from "@/elements/dashboard/api_messages/fetchData";
-import { ApiMessageViberStatus, CampaignLeadSMSStatus, enumToArray } from "@/lib/enums";
+import { getCompanySenders } from "@/elements/dashboard/singleCompany/fetchData";
+import { ApiMessageType, ApiMessageViberStatus, CampaignLeadSMSStatus, SenderType, enumToArray } from "@/lib/enums";
+import { withLocale } from "@/lib/routing";
 
 export const ApiMessagesTable = forwardRef((_, ref) => {
     const t = useTranslations("ApiMessages.table");
@@ -44,11 +47,29 @@ export const ApiMessagesTable = forwardRef((_, ref) => {
 
     const [filterManager] = useState(() => new FilterManager(dashboardManager!.currentCompany!.companyId));
 
+    const companyId = dashboardManager?.currentCompany?.companyId ?? "";
+
     const dataQuery = useQuery({
         queryKey: ["data", pagination, sorting, filterManager.filters],
         queryFn: () => fetchApiMessagesData(pagination, sorting, filterManager.generate(), authFetch),
         placeholderData: keepPreviousData
     });
+
+    const sendersQuery = useQuery({
+        queryKey: ["company-senders", companyId],
+        queryFn: () => getCompanySenders(companyId, authFetch),
+        enabled: companyId.length > 0
+    });
+
+    const twoWaySenders = useMemo(() => {
+        const names = new Set<string>();
+        for (const sender of sendersQuery.data ?? []) {
+            if (sender.type === SenderType.Viber && sender.isTwoWay && sender.name.trim()) {
+                names.add(sender.name.trim());
+            }
+        }
+        return names;
+    }, [sendersQuery.data]);
 
     useImperativeHandle(ref, () => ({
         refetchData: () => dataQuery.refetch()
@@ -84,6 +105,26 @@ export const ApiMessagesTable = forwardRef((_, ref) => {
                 meta: {
                     className: "text-left",
                     displayName: t("columns.phoneNumber")
+                },
+                cell: ({ row }: { row: { original: ApiMessageDto } }) => {
+                    const sender = row.original.viberSender?.trim() ?? "";
+                    const showSessions =
+                        row.original.messageType === ApiMessageType.Viber && sender.length > 0 && twoWaySenders.has(sender);
+                    if (!showSessions) {
+                        return row.original.phoneNumber;
+                    }
+                    return (
+                        <Link
+                            href={withLocale(
+                                locale,
+                                `/viber-sessions?phone=${encodeURIComponent(row.original.phoneNumber)}`
+                            )}
+                            className="text-indigo-600 underline underline-offset-2"
+                            title={t("openSessions")}
+                        >
+                            {row.original.phoneNumber}
+                        </Link>
+                    );
                 }
             }),
             columnHelper.accessor("message", {
@@ -162,7 +203,7 @@ export const ApiMessagesTable = forwardRef((_, ref) => {
                 }
             })
         ],
-        [columnHelper, t, tCommon, formatDateTime]
+        [columnHelper, t, tCommon, formatDateTime, locale, twoWaySenders]
     );
 
     const table = useReactTable({

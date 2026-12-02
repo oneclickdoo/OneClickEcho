@@ -474,5 +474,19 @@ namespace OneClickEcho.Infrastructure.Services.MessageHandling.Viber
 
             return ViberSendMessageType.OneWayTextOnly; // 106
         }
+
+        /// <summary>
+        /// When the Viber sender is opened for two-way, send the matching Comtrade two-way type.
+        /// Survey, file, carousel, template and video-only stay on their one-way types.
+        /// </summary>
+        public static ViberSendMessageType PromoteToTwoWay(ViberSendMessageType type) => type switch
+        {
+            ViberSendMessageType.OneWayTextOnly => ViberSendMessageType.TwoWayTextOnly,
+            ViberSendMessageType.OneWayImageOnly => ViberSendMessageType.TwoWayImageOnly,
+            ViberSendMessageType.OneWayTextImageButton => ViberSendMessageType.TwoWayTextImageButton,
+            ViberSendMessageType.OneWayTextButton => ViberSendMessageType.TwoWayTextButton,
+            ViberSendMessageType.OneWayVideoTextButton => ViberSendMessageType.TwoWayTextVideoButton,
+            _ => type
+        };
     }
 }
