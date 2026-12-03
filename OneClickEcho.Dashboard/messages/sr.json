@@ -89,6 +89,7 @@
     "allCampaigns": "Sve kampanje",
     "pickConversation": "Izaberite broj da vidite razgovor.",
     "noMatches": "Nema razgovora za ovu pretragu.",
+    "noSessionForPhone": "Ovaj broj još nema odgovora.",
     "backToList": "Nazad na brojeve",
     "openedBy": "Otvoreno odgovorom na: {campaign}",
     "campaignDivider": "Kampanja: {campaign}",

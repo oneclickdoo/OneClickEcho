@@ -43,16 +43,18 @@ internal static class DeliveryViberResponseDeduplicator
 
         if (undelivered.Count > 0)
         {
-            return undelivered
+            DeliveryViberMessageResponse undeliveredBest = undelivered
                 .OrderByDescending(x => ParseDeliveredUtc(x.Delivered))
                 .First();
+            MergeClickInfoAcrossDuplicates(undeliveredBest, list);
+            return undeliveredBest;
         }
 
         // Any row with a click must win over a stale row without (same MessageId).
         DeliveryViberMessageResponse best = list
-            .OrderByDescending(x => x.ClickInfo.ClickCount > 0 ? 1 : 0)
+            .OrderByDescending(x => (x.ClickInfo?.ClickCount ?? 0) > 0 ? 1 : 0)
             .ThenByDescending(ProgressScore)
-            .ThenByDescending(x => x.ClickInfo.ClickCount)
+            .ThenByDescending(x => x.ClickInfo?.ClickCount ?? 0)
             .ThenByDescending(x => ParseDeliveredUtc(x.Delivered))
             .First();
 
@@ -92,7 +94,7 @@ internal static class DeliveryViberResponseDeduplicator
     /// <summary>Higher = further in successful delivery funnel.</summary>
     private static int ProgressScore(DeliveryViberMessageResponse item)
     {
-        if (item.ClickInfo.ClickCount > 0)
+        if ((item.ClickInfo?.ClickCount ?? 0) > 0)
         {
             return 100;
         }

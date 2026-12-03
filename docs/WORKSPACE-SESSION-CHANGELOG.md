@@ -111,6 +111,21 @@
 
 ---
 
+## 32. API poruka — klik na dugme se više ne gubi (2026-12-03)
+
+- Svaki minut se pravio novi Quartz posao za delivery API poruka. Sporiji posao je posle toga upisivao „viđeno“ preko već sačuvanog klika. Kampanja ima jedan posao, zato je tamo klik ostajao.
+- `ApiMessageDeliveryJob` sada sam proverava status i ne sme da se preklapa. Ako je u bazi već `Clicked`, stariji odgovor to ne vraća na niži status.
+- Klik važi i kad je Comtrade status 7, i kad je `ClickCount` na drugom redu istog `MessageId`.
+
+---
+
+## 31. Viber sesije — link sa API poruke ne otvara tuđi broj (2026-12-02)
+
+- Klik na telefon u API porukama otvara `/viber-sessions?phone=`. Lista bez filtera stizala je kasnije i automatski je birala prvu tuđu sesiju, iako izabrani broj nema odgovor.
+- Sada se čeka broj iz adrese, zastareli odgovor se odbacuje, a lista i desni panel prikazuju samo taj broj. Ako nema sesije, desno stoji da taj broj još nema odgovora.
+
+---
+
 ## 30. Dashboard build — `comtradeAllowsReplies` (2026-12-02)
 
 - `npm run build` je padao u `CampaignMessagingTab.tsx`: poruka zašto nema „Enable replies“ zvala je `comtradeAllowsReplies`, a promenljiva nije bila deklarisana.

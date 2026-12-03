@@ -13,6 +13,9 @@ public interface IApiMessageRepository : IRepository<ApiMessage, ApiMessageId>
     Task<List<ApiMessage>> GetUnsentApiMessages(DateTime startDate, CancellationToken cancellationToken = default);
     Task<List<ApiMessage>> GetSentApiMessages(DateTime startDate, CancellationToken cancellationToken = default);
 
+    /// <summary>True when the stored row is already Clicked, including a commit from another delivery poll.</summary>
+    Task<bool> IsViberClickedAsync(ApiMessageId id, CancellationToken cancellationToken = default);
+
     /// <summary>Sent API Viber messages whose sender was two-way, still inside the answer window.</summary>
     Task<List<ApiMessage>> GetReceivableApiMessages(DateTime startDate, CancellationToken cancellationToken = default);
 

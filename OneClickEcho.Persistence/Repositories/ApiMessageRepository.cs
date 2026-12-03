@@ -37,6 +37,13 @@ namespace OneClickEcho.Persistence.Repositories
                 .ToListAsync(cancellationToken);
         }
 
+        public Task<bool> IsViberClickedAsync(ApiMessageId id, CancellationToken cancellationToken = default)
+        {
+            return _dbContext.ApiMessages
+                .AsNoTracking()
+                .AnyAsync(m => m.Id == id && m.ViberStatus == CampaignLeadViberStatus.Clicked, cancellationToken);
+        }
+
         public async Task<List<ApiMessage>> GetSentApiMessages(DateTime startDate, CancellationToken cancellationToken = default)
         {
             // Keep polling until terminal Clicked / Expired (same idea as campaign leads).

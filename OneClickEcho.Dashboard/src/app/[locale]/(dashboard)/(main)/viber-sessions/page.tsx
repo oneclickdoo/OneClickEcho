@@ -44,6 +44,19 @@ type SessionListItem = {
     campaigns?: { id: string; name: string }[];
 };
 
+function phoneDigits(value: string): string {
+    const digits = value.replace(/\D/g, "");
+    if (digits.startsWith("381") || digits.startsWith("387")) return digits;
+    if (digits.startsWith("0")) return `381${digits.slice(1)}`;
+    return digits;
+}
+
+function samePhone(left: string, right: string): boolean {
+    const a = phoneDigits(left);
+    const b = phoneDigits(right);
+    return a.length > 0 && a === b;
+}
+
 export default function ViberSessionsPage() {
     const t = useTranslations("ViberSessions");
     const { authFetch, dashboardManager } = useAuth();
@@ -57,16 +70,23 @@ export default function ViberSessionsPage() {
     const [senderFilter, setSenderFilter] = useState("");
     const [statusFilter, setStatusFilter] = useState<"all" | "open" | "closed">("all");
     const [campaignFilter, setCampaignFilter] = useState("");
+    const [phoneReady, setPhoneReady] = useState(false);
+    const [loadedForPhone, setLoadedForPhone] = useState<string | null>(null);
     const openedFromQuery = useRef(false);
+    const listRequest = useRef(0);
+    const detailRequest = useRef(0);
     const [text, setText] = useState("");
     const [media, setMedia] = useState("");
     const [kind, setKind] = useState(0);
 
     useEffect(() => {
-        const phone = new URLSearchParams(window.location.search).get("phone");
-        if (!phone) return;
-        setPhoneQuery(phone);
-        openedFromQuery.current = true;
+        const phone = new URLSearchParams(window.location.search).get("phone")?.trim() ?? "";
+        if (phone) {
+            setPhoneQuery(phone);
+            setDebouncedPhone(phone);
+            openedFromQuery.current = true;
+        }
+        setPhoneReady(true);
     }, []);
 
     useEffect(() => {
@@ -76,60 +96,78 @@ export default function ViberSessionsPage() {
 
     const loadList = useCallback(async () => {
         if (!companyId) return;
+        const requestId = ++listRequest.current;
+        const phone = debouncedPhone;
         const url = new URL("/api/app/viber-sessions", window.location.origin);
         url.searchParams.set("companyId", companyId);
-        if (debouncedPhone) url.searchParams.set("phone", debouncedPhone);
+        if (phone) url.searchParams.set("phone", phone);
         const response = await authFetch(url.toString(), { headers: { Accept: "application/json" } });
+        if (requestId !== listRequest.current) return;
         if (!response.ok) return;
         const data = (await response.json()) as SessionListItem[];
         setRows(data);
-        setSelected((currentId) => (currentId && data.some((row) => row.id === currentId) ? currentId : null));
+        setLoadedForPhone(phone);
+        setSelected((currentId) =>
+            currentId && data.some((row) => row.id === currentId && (!phone || samePhone(row.phoneNumber, phone)))
+                ? currentId
+                : null
+        );
     }, [authFetch, companyId, debouncedPhone]);
 
     const loadDetail = useCallback(async (id: string) => {
         if (!companyId) return;
+        const requestId = ++detailRequest.current;
         const url = new URL(`/api/app/viber-sessions/${id}`, window.location.origin);
         url.searchParams.set("companyId", companyId);
         if (campaignFilter) url.searchParams.set("campaignId", campaignFilter);
         const response = await authFetch(url.toString(), { headers: { Accept: "application/json" } });
-        if (!response.ok) return;
-        setCurrent((await response.json()) as SessionDetail);
-    }, [authFetch, companyId, campaignFilter]);
+        if (requestId !== detailRequest.current || !response.ok) return;
+        const detail = (await response.json()) as SessionDetail;
+        if (debouncedPhone && !samePhone(detail.phoneNumber, debouncedPhone)) return;
+        setCurrent(detail);
+    }, [authFetch, companyId, campaignFilter, debouncedPhone]);
 
     useEffect(() => {
+        if (!phoneReady) return;
         void loadList();
-    }, [loadList]);
+    }, [loadList, phoneReady]);
 
     useEffect(() => {
         if (!selected) {
+            detailRequest.current += 1;
             setCurrent(null);
             return;
         }
         void loadDetail(selected);
     }, [selected, loadDetail]);
 
+    const phoneNeedle = phoneQuery.trim();
+    const phoneRows = useMemo(
+        () => (phoneNeedle ? rows.filter((row) => samePhone(row.phoneNumber, phoneNeedle)) : rows),
+        [rows, phoneNeedle]
+    );
     const senders = useMemo(
-        () => Array.from(new Set(rows.map((row) => row.sender))).sort(),
-        [rows]
+        () => Array.from(new Set(phoneRows.map((row) => row.sender))).sort(),
+        [phoneRows]
     );
     const campaigns = useMemo(() => {
         const map = new Map<string, string>();
-        for (const row of rows) {
+        for (const row of phoneRows) {
             if (senderFilter && row.sender !== senderFilter) continue;
             for (const campaign of row.campaigns ?? []) {
                 if (campaign.id && campaign.name) map.set(campaign.id, campaign.name);
             }
         }
         return Array.from(map, ([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
-    }, [rows, senderFilter]);
+    }, [phoneRows, senderFilter]);
 
-    const visibleRows = rows.filter((row) => {
+    const visibleRows = useMemo(() => phoneRows.filter((row) => {
         if (senderFilter && row.sender !== senderFilter) return false;
         if (statusFilter === "open" && !row.isOpen) return false;
         if (statusFilter === "closed" && row.isOpen) return false;
         if (campaignFilter && !(row.campaigns ?? []).some((campaign) => campaign.id === campaignFilter)) return false;
         return true;
-    });
+    }), [phoneRows, senderFilter, statusFilter, campaignFilter]);
 
     useEffect(() => {
         if (selected && !visibleRows.some((row) => row.id === selected)) {
@@ -138,12 +176,12 @@ export default function ViberSessionsPage() {
     }, [selected, visibleRows]);
 
     useEffect(() => {
-        if (!openedFromQuery.current || !debouncedPhone || phoneQuery.trim() !== debouncedPhone || visibleRows.length === 0) {
-            return;
-        }
-        setSelected(visibleRows[0].id);
+        if (!openedFromQuery.current || !debouncedPhone || phoneQuery.trim() !== debouncedPhone) return;
+        if (loadedForPhone !== debouncedPhone) return;
+        const match = visibleRows.find((row) => samePhone(row.phoneNumber, debouncedPhone));
+        setSelected(match?.id ?? null);
         openedFromQuery.current = false;
-    }, [debouncedPhone, phoneQuery, visibleRows]);
+    }, [debouncedPhone, phoneQuery, visibleRows, loadedForPhone]);
 
     const opener = current?.messages.find((message) => message.campaignName)?.campaignName;
 
@@ -226,7 +264,9 @@ export default function ViberSessionsPage() {
                     </div>
                     <div className="max-h-[70vh] space-y-2 overflow-y-auto">
                         {visibleRows.length === 0 ? (
-                            <p className="text-sm text-gray-500">{rows.length === 0 ? t("empty") : t("noMatches")}</p>
+                            <p className="text-sm text-gray-500">
+                                {phoneNeedle ? t("noSessionForPhone") : t("empty")}
+                            </p>
                         ) : null}
                         {visibleRows.map((row) => (
                             <button
@@ -295,7 +335,9 @@ export default function ViberSessionsPage() {
                             <Button type="button" onClick={() => void send(false)}>{t("send")}</Button>
                         </div>
                     ) : (
-                        <p className="text-sm text-gray-500">{t("pickConversation")}</p>
+                        <p className="text-sm text-gray-500">
+                            {phoneNeedle && visibleRows.length === 0 ? t("noSessionForPhone") : t("pickConversation")}
+                        </p>
                     )}
                 </div>
             </div>

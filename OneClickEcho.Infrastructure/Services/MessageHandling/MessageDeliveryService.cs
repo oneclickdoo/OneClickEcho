@@ -117,6 +117,7 @@ public class MessageDeliveryService(ICampaignRepository campaignRepository,
             _httpClientFactory,
             _viberSettings,
             _leadRepository,
+            _apiMessageRepository,
             _unitOfWork);
     }
 

@@ -89,6 +89,7 @@
     "allCampaigns": "All campaigns",
     "pickConversation": "Choose a number to see the conversation.",
     "noMatches": "No conversations match this search.",
+    "noSessionForPhone": "This number has no replies yet.",
     "backToList": "Back to numbers",
     "openedBy": "Opened by a reply to: {campaign}",
     "campaignDivider": "Campaign: {campaign}",

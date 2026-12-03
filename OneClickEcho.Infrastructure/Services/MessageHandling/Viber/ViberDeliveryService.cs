@@ -32,6 +32,20 @@ namespace OneClickEcho.Infrastructure.Services.MessageHandling.Viber
     public class ViberDeliveryService
     {
         private static readonly int MAX_RECORDS_PER_REQUEST = 200;
+
+        /// <summary>
+        /// Comtrade reports a button click either as ClickCount or as delivery status 7.
+        /// ClickInfo can be missing on a duplicate row; that must not drop the click.
+        /// </summary>
+        private static bool IsButtonClick(DeliveryViberMessageResponse item)
+        {
+            if (item.ClickInfo?.ClickCount > 0)
+            {
+                return true;
+            }
+
+            return (int)item.MessageStatus.Status == (int)CampaignLeadViberStatus.Clicked;
+        }
         
         public static async Task GetViberDeliveryForLast49Hours(
             ICompanyRepository companyRepository,
@@ -178,7 +192,7 @@ namespace OneClickEcho.Infrastructure.Services.MessageHandling.Viber
                         // Console.WriteLine(DateTime.Now + $" - Updating delivery status for lead ViberMessageId [{item.MessageId}]. Old status: [{campaignLead.ViberStatus}]; New status: [{item.MessageStatus.Status}]");
 
                         CampaignLeadViberStatus deliveryStatus = (CampaignLeadViberStatus)item.MessageStatus.Status;
-                        bool clicked = item.ClickInfo.ClickCount > 0;
+                        bool clicked = IsButtonClick(item);
                         CampaignLeadViberStatus newStatus = clicked ? CampaignLeadViberStatus.Clicked : deliveryStatus;
 
                         // Stale duplicate row (e.g. Pending without click) must not downgrade Clicked.
@@ -306,6 +320,7 @@ namespace OneClickEcho.Infrastructure.Services.MessageHandling.Viber
             IHttpClientFactory httpClientFactory,
             IOptions<ViberSettings> viberSettings,
             ILeadRepository leadRepository,
+            IApiMessageRepository apiMessageRepository,
             IUnitOfWork unitOfWork)
         {
             // create HTTP client
@@ -371,11 +386,12 @@ namespace OneClickEcho.Infrastructure.Services.MessageHandling.Viber
                         // Console.WriteLine(DateTime.Now + $" - Updating delivery status for Viber API Message ViberMessageId [{item.MessageId}]. Old status: [{apiMessage.ViberStatus}]; New status: [{item.MessageStatus.Status}]");
 
                         CampaignLeadViberStatus deliveryStatus = (CampaignLeadViberStatus)item.MessageStatus.Status;
-                        bool clicked = item.ClickInfo.ClickCount > 0;
+                        bool clicked = IsButtonClick(item);
                         CampaignLeadViberStatus newApiStatus = clicked ? CampaignLeadViberStatus.Clicked : deliveryStatus;
 
-                        if (apiMessage.ViberStatus == CampaignLeadViberStatus.Clicked &&
-                            newApiStatus != CampaignLeadViberStatus.Clicked)
+                        if (newApiStatus != CampaignLeadViberStatus.Clicked &&
+                            (apiMessage.ViberStatus == CampaignLeadViberStatus.Clicked ||
+                             await apiMessageRepository.IsViberClickedAsync(apiMessage.Id)))
                         {
                             continue;
                         }
@@ -559,7 +575,7 @@ namespace OneClickEcho.Infrastructure.Services.MessageHandling.Viber
                             testMessage.IsDelivered = true;
                         }
                         
-                        if (item.ClickInfo.ClickCount > 0)
+                        if (IsButtonClick(item))
                         {
                             testMessage.IsDelivered = true;
                             testMessage.IsClicked = true;
