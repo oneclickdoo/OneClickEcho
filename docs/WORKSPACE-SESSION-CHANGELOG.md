@@ -111,6 +111,13 @@
 
 ---
 
+## 33. Viber sesija — dolazna slika i dokument (2026-12-03)
+
+- Comtrade dozvoljava odgovor slikom ili fajlom (PDF, Word, Excel). `AnswersById` više ne čuva samo tekst: adresa iz `Media`, `MediaUrl`, `ImageUrl`, `FileUrl` ili drugog polja ide u `viber_session_messages.media`.
+- `GET /api/viber/session` vraća tu adresu na poruci `direction: In`. Dashboard prikazuje sliku ili link.
+
+---
+
 ## 32. API poruka — klik na dugme se više ne gubi (2026-12-03)
 
 - Svaki minut se pravio novi Quartz posao za delivery API poruka. Sporiji posao je posle toga upisivao „viđeno“ preko već sačuvanog klika. Kampanja ima jedan posao, zato je tamo klik ostajao.

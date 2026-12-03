@@ -706,10 +706,13 @@ namespace OneClickEcho.Infrastructure.Services.MessageHandling.Viber
                     {
                         // Console.WriteLine(DateTime.Now + $" - Updating answers for lead ViberMessageId [{entry.MessageId}].");
 
+                        string? inboundMedia = ViberInboundMedia.Extract(entry);
                         receivedMessages.Add(new ReceivedMessage
                         {
                             CampaignLeadId = campaignLead.Id,
-                            MessageContent = entry.MessageText
+                            MessageContent = string.IsNullOrWhiteSpace(entry.MessageText)
+                                ? inboundMedia ?? string.Empty
+                                : entry.MessageText
                         });
 
                         if (campaignsById.TryGetValue(campaignLead.CampaignId, out Campaign? campaign) &&
@@ -721,6 +724,7 @@ namespace OneClickEcho.Infrastructure.Services.MessageHandling.Viber
                                 campaign.ViberSender,
                                 entry.MSISDN,
                                 entry.MessageText,
+                                inboundMedia,
                                 entry.MessageToken,
                                 entry.Received);
                         }
@@ -770,6 +774,7 @@ namespace OneClickEcho.Infrastructure.Services.MessageHandling.Viber
                         apiMessage.Sender,
                         entry.MSISDN,
                         entry.MessageText,
+                        ViberInboundMedia.Extract(entry),
                         entry.MessageToken,
                         entry.Received);
                     alreadyAsked.Add(entry.MessageId);
@@ -808,6 +813,7 @@ namespace OneClickEcho.Infrastructure.Services.MessageHandling.Viber
                         owner.Sender,
                         entry.MSISDN,
                         entry.MessageText,
+                        ViberInboundMedia.Extract(entry),
                         entry.MessageToken,
                         entry.Received);
                 }

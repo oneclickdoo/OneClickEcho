@@ -45,7 +45,7 @@ public interface IViberSessionRepository : IRepository<ViberSession, ViberSessio
 
     Task NoteSessionIdAsync(long viberMessageId, string? msisdn, string sessionId, CancellationToken cancellationToken = default);
 
-    /// <summary>Opens or refreshes the 24h window for a user reply and stores the inbound text.</summary>
+    /// <summary>Opens or refreshes the 24h window for a user reply and stores the inbound text or file.</summary>
     Task<ViberSession?> FindByOutboundMessageIdAsync(long viberMessageId, CancellationToken cancellationToken = default);
 
     Task RecordInboundAsync(
@@ -53,6 +53,7 @@ public interface IViberSessionRepository : IRepository<ViberSession, ViberSessio
         string sender,
         string phoneNumber,
         string text,
+        string? media,
         string? messageToken,
         DateTime receivedUtc,
         CancellationToken cancellationToken = default);

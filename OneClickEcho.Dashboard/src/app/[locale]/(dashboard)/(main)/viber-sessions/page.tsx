@@ -57,6 +57,11 @@ function samePhone(left: string, right: string): boolean {
     return a.length > 0 && a === b;
 }
 
+function isImageMedia(url: string): boolean {
+    const path = url.split("?")[0].toLowerCase();
+    return [".jpg", ".jpeg", ".png", ".gif", ".webp"].some((extension) => path.endsWith(extension));
+}
+
 export default function ViberSessionsPage() {
     const t = useTranslations("ViberSessions");
     const { authFetch, dashboardManager } = useAuth();
@@ -310,7 +315,20 @@ export default function ViberSessionsPage() {
                                                 </p>
                                             ) : null}
                                             <div className={message.direction === "In" ? "text-left" : "text-right"}>
-                                                <p className="text-sm whitespace-pre-wrap">{message.body || message.media}</p>
+                                                {message.body && message.body !== message.media ? (
+                                                    <p className="text-sm whitespace-pre-wrap">{message.body}</p>
+                                                ) : null}
+                                                {message.media ? (
+                                                    isImageMedia(message.media) ? (
+                                                        <a href={message.media} target="_blank" rel="noreferrer" className="mt-1 inline-block">
+                                                            <img src={message.media} alt="" className="max-h-48 rounded" />
+                                                        </a>
+                                                    ) : (
+                                                        <a href={message.media} target="_blank" rel="noreferrer" className="mt-1 block break-all text-sm text-indigo-600 underline">
+                                                            {message.media}
+                                                        </a>
+                                                    )
+                                                ) : null}
                                                 <p className="text-[11px] text-gray-400">
                                                     {message.direction === "In" ? t("fromUser") : t("fromApp")}
                                                     {message.billedAsPromotion ? ` · ${t("promo")}` : ""}

@@ -198,6 +198,7 @@ public class ViberSessionRepository(ApplicationDbContext dbContext) : IViberSess
         string sender,
         string phoneNumber,
         string text,
+        string? media,
         string? messageToken,
         DateTime receivedUtc,
         CancellationToken cancellationToken = default)
@@ -234,8 +235,8 @@ public class ViberSessionRepository(ApplicationDbContext dbContext) : IViberSess
             session.Id,
             ViberSessionDirection.In,
             0,
-            text,
-            media: null,
+            string.IsNullOrWhiteSpace(text) ? null : text,
+            string.IsNullOrWhiteSpace(media) ? null : media.Trim(),
             surveyOptionsJson: null,
             billedAsPromotion: false)
         {
