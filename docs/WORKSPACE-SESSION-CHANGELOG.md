@@ -111,6 +111,13 @@
 
 ---
 
+## 34. Viber sesija — slika umesto Viber linka (2026-12-03)
+
+- Dolazna slika stiže kao tekst `https://dl-media.viber.com/...jpg?...`. Dashboard je ispisivao tu adresu.
+- Ako je ceo tekst ili `media` slika (jpg, jpeg, png, gif, webp), prikazuje se slika. Već sačuvane poruke se vide bez novog upisa.
+
+---
+
 ## 33. Viber sesija — dolazna slika i dokument (2026-12-03)
 
 - Comtrade dozvoljava odgovor slikom ili fajlom (PDF, Word, Excel). `AnswersById` više ne čuva samo tekst: adresa iz `Media`, `MediaUrl`, `ImageUrl`, `FileUrl` ili drugog polja ide u `viber_session_messages.media`.

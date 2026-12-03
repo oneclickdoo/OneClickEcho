@@ -57,9 +57,13 @@ function samePhone(left: string, right: string): boolean {
     return a.length > 0 && a === b;
 }
 
-function isImageMedia(url: string): boolean {
-    const path = url.split("?")[0].toLowerCase();
-    return [".jpg", ".jpeg", ".png", ".gif", ".webp"].some((extension) => path.endsWith(extension));
+function imageAddress(value?: string | null): string | null {
+    if (!value) return null;
+    const trimmed = value.trim();
+    if (!/^https?:\/\//i.test(trimmed)) return null;
+    const path = trimmed.split("?")[0].toLowerCase();
+    const isImage = [".jpg", ".jpeg", ".png", ".gif", ".webp"].some((extension) => path.endsWith(extension));
+    return isImage ? trimmed : null;
 }
 
 export default function ViberSessionsPage() {
@@ -315,20 +319,26 @@ export default function ViberSessionsPage() {
                                                 </p>
                                             ) : null}
                                             <div className={message.direction === "In" ? "text-left" : "text-right"}>
-                                                {message.body && message.body !== message.media ? (
-                                                    <p className="text-sm whitespace-pre-wrap">{message.body}</p>
-                                                ) : null}
-                                                {message.media ? (
-                                                    isImageMedia(message.media) ? (
-                                                        <a href={message.media} target="_blank" rel="noreferrer" className="mt-1 inline-block">
-                                                            <img src={message.media} alt="" className="max-h-48 rounded" />
-                                                        </a>
-                                                    ) : (
-                                                        <a href={message.media} target="_blank" rel="noreferrer" className="mt-1 block break-all text-sm text-indigo-600 underline">
-                                                            {message.media}
-                                                        </a>
-                                                    )
-                                                ) : null}
+                                                {(() => {
+                                                    const picture = imageAddress(message.media) ?? imageAddress(message.body);
+                                                    const caption = message.body && message.body.trim() !== picture ? message.body : null;
+                                                    const fileLink = picture ? null : message.media;
+                                                    return (
+                                                        <>
+                                                            {caption ? <p className="text-sm whitespace-pre-wrap">{caption}</p> : null}
+                                                            {picture ? (
+                                                                <a href={picture} target="_blank" rel="noreferrer" className="mt-1 inline-block">
+                                                                    <img src={picture} alt="" className="max-h-48 max-w-full rounded" />
+                                                                </a>
+                                                            ) : null}
+                                                            {fileLink ? (
+                                                                <a href={fileLink} target="_blank" rel="noreferrer" className="mt-1 block break-all text-sm text-indigo-600 underline">
+                                                                    {fileLink}
+                                                                </a>
+                                                            ) : null}
+                                                        </>
+                                                    );
+                                                })()}
                                                 <p className="text-[11px] text-gray-400">
                                                     {message.direction === "In" ? t("fromUser") : t("fromApp")}
                                                     {message.billedAsPromotion ? ` · ${t("promo")}` : ""}
