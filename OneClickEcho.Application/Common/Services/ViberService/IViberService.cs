@@ -11,6 +11,8 @@ namespace OneClickEcho.Application.Common.Services.ViberService
 
         public Task<AnswerViberMessageResponseDto?> AnswersById(AnswerViberMessageDto request);
 
+        public Task<AnswerViberMessageResponseDto?> Answers(PullViberAnswersDto request);
+
         public Task<CreateViberTemplateResponseDto?> CreateTemplate(CreateViberTemplateRequestDto request);
 
         public Task<DeleteViberTemplateResponseDto?> DeleteTemplate(ViberTemplateIdRequestDto request);

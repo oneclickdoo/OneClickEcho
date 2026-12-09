@@ -9,6 +9,8 @@ namespace OneClickEcho.Domain.CompanyAggregate.Repositories
 
         Task<List<Sender>> GetAllByCompanyIdAsync(CompanyId companyId, CancellationToken cancellationToken = default);
 
+        Task<List<Sender>> ListTwoWayViberAsync(CancellationToken cancellationToken = default);
+
         void Add(Sender sender);
 
         void Delete(Sender sender);

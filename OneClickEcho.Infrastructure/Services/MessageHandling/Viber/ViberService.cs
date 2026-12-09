@@ -3,6 +3,7 @@ using OneClickEcho.Application.Common.Services.ViberService;
 using OneClickEcho.Application.Common.Services.ViberService.Request;
 using OneClickEcho.Application.Common.Services.ViberService.Request.Enum;
 using OneClickEcho.Application.Common.Services.ViberService.Response;
+using OneClickEcho.Application.Common.Services.ViberService.Response.Common;
 using OneClickEcho.Domain.CampaignAggregate;
 using OneClickEcho.Domain.CampaignAggregate.Enums;
 using System.Text;
@@ -193,6 +194,103 @@ namespace OneClickEcho.Infrastructure.Services.MessageHandling.Viber
                 Console.WriteLine(ex.ToString());
                 return null;
             }
+        }
+
+        public async Task<AnswerViberMessageResponseDto?> Answers(PullViberAnswersDto request)
+        {
+            var retryPolicy = Policy
+                .Handle<Exception>()
+                .OrResult<HttpResponseMessage>(r => !r.IsSuccessStatusCode)
+                .WaitAndRetryAsync(
+                    retryCount: 6,
+                    sleepDurationProvider: retryAttempt => TimeSpan.FromSeconds(Math.Pow(2, retryAttempt)),
+                    onRetry: (outcome, timespan, retryCount, context) =>
+                    {
+                    });
+
+            try
+            {
+                HttpResponseMessage response = await retryPolicy.ExecuteAsync(async () =>
+                {
+                    using StringContent content = new(JsonSerializer.Serialize(request), Encoding.UTF8, "application/json");
+                    using HttpRequestMessage httpRequestMessage = new(HttpMethod.Post, "/ViberCTOC/ReceivingService.svc/json/Answers")
+                    {
+                        Content = content
+                    };
+                    return await _httpClient.SendAsync(httpRequestMessage);
+                });
+
+                response.EnsureSuccessStatusCode();
+                string responseStream = await response.Content.ReadAsStringAsync();
+                return ReadAnswers(responseStream);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine(ex.ToString());
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// One bad row must not drop the rest. Answers already consumed the batch.
+        /// </summary>
+        private static AnswerViberMessageResponseDto ReadAnswers(string json)
+        {
+            JsonSerializerOptions options = new()
+            {
+                PropertyNameCaseInsensitive = true
+            };
+
+            using JsonDocument document = JsonDocument.Parse(json);
+            JsonElement root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                throw new JsonException("Answers body is not an object.");
+            }
+
+            JsonElement array = default;
+            bool found = false;
+            foreach (JsonProperty property in root.EnumerateObject())
+            {
+                if (property.Name.Equals("ViberAnswers", StringComparison.OrdinalIgnoreCase))
+                {
+                    array = property.Value;
+                    found = true;
+                    break;
+                }
+            }
+
+            if (!found || array.ValueKind == JsonValueKind.Null)
+            {
+                return new AnswerViberMessageResponseDto { ViberAnswers = [] };
+            }
+
+            if (array.ValueKind != JsonValueKind.Array)
+            {
+                throw new JsonException("ViberAnswers is not an array.");
+            }
+
+            List<ViberAnswer> answers = [];
+            int index = 0;
+            foreach (JsonElement item in array.EnumerateArray())
+            {
+                try
+                {
+                    ViberAnswer? answer = item.Deserialize<ViberAnswer>(options);
+                    if (answer is not null)
+                    {
+                        answers.Add(answer);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"{DateTime.UtcNow:O} [Viber Answers] Skipping unreadable row {index}: {ex.Message}");
+                }
+
+                index++;
+            }
+
+            return new AnswerViberMessageResponseDto { ViberAnswers = answers };
         }
 
         public Task<CreateViberTemplateResponseDto?> CreateTemplate(CreateViberTemplateRequestDto request) =>

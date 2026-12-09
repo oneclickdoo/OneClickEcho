@@ -54,6 +54,9 @@ public record GetViberSessionByPhoneQuery(Guid CompanyId, string Sender, string 
 public record GetViberSessionByPhoneApiQuery(Guid CompanyId, string ApiPassword, string Sender, string PhoneNumber)
     : IQuery<ViberSessionResponse>;
 
+public record ListViberSessionsApiQuery(Guid CompanyId, string ApiPassword, string? Sender = null)
+    : IQuery<List<ViberSessionListItemResponse>>;
+
 public record SendViberSessionCommand(
     Guid CompanyId,
     string Sender,

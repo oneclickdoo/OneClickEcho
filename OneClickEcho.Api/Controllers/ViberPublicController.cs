@@ -64,6 +64,19 @@ public class ViberPublicController(IMediator mediator) : ApiController(mediator)
         return Map(response);
     }
 
+    [HttpGet("sessions"), IgnoreAntiforgeryToken]
+    public async Task<IActionResult> ListSessions(
+        [FromQuery] Guid companyId,
+        [FromQuery] string apiPassword,
+        [FromQuery] string? sender,
+        CancellationToken cancellationToken)
+    {
+        Result<List<ViberSessionListItemResponse>> response = await Mediator.Send(
+            new ListViberSessionsApiQuery(companyId, apiPassword ?? string.Empty, sender),
+            cancellationToken);
+        return Map(response);
+    }
+
     private IActionResult Map(Result result)
     {
         if (result.IsSuccess)

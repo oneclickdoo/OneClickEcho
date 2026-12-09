@@ -18,6 +18,9 @@ public sealed class UnconfiguredViberService : IViberService
     public Task<AnswerViberMessageResponseDto?> AnswersById(AnswerViberMessageDto request) =>
         Task.FromResult<AnswerViberMessageResponseDto?>(null);
 
+    public Task<AnswerViberMessageResponseDto?> Answers(PullViberAnswersDto request) =>
+        Task.FromResult<AnswerViberMessageResponseDto?>(null);
+
     public Task<CreateViberTemplateResponseDto?> CreateTemplate(CreateViberTemplateRequestDto request) =>
         Task.FromResult<CreateViberTemplateResponseDto?>(null);
 

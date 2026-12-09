@@ -23,7 +23,7 @@ public class MessageDeliveryService(ICampaignRepository campaignRepository,
     ICompanyRepository companyRepository, IApiMessageRepository apiMessageRepository,
     ITestMessageRepository testMessageRepository, IStringTemplatingService stringTemplatingService,
     IHttpClientFactory httpClientFactory, IUnitOfWork unitOfWork, IOptions<ViberSettings> viberSettings,
-    IViberSessionRepository viberSessionRepository)
+    IViberSessionRepository viberSessionRepository, ISenderRepository senderRepository)
     : IMessageDeliveryService
 {
     private readonly ICampaignRepository _campaignRepository = campaignRepository;
@@ -37,6 +37,7 @@ public class MessageDeliveryService(ICampaignRepository campaignRepository,
     private readonly IUnitOfWork _unitOfWork = unitOfWork;
     private readonly IOptions<ViberSettings> _viberSettings = viberSettings;
     private readonly IViberSessionRepository _viberSessionRepository = viberSessionRepository;
+    private readonly ISenderRepository _senderRepository = senderRepository;
 
     public async Task GetViberDeliveryForLast49Hours()
     {
@@ -66,7 +67,8 @@ public class MessageDeliveryService(ICampaignRepository campaignRepository,
             _viberSettings,
             _unitOfWork,
             _viberSessionRepository,
-            _apiMessageRepository);
+            _apiMessageRepository,
+            _senderRepository);
     }
 
     public async Task GetApiMessagesDelivery()

@@ -5,9 +5,13 @@ namespace OneClickEcho.Application.Common.Services.ViberService.Response.Common
 {
     public class ViberAnswer
     {
+        /// <summary>Viber service name on the account-wide Answers pull (for example Autohub.rs). AnswersById does not send this.</summary>
+        public string? Display { get; set; }
+
         public required string MSISDN { get; set; } = string.Empty;
 
-        public required long MessageId { get; set; }
+        /// <summary>Outbound id from AnswersById. The account-wide Answers pull does not include it.</summary>
+        public long MessageId { get; set; }
 
         /// <summary>Empty when the reply is only a picture or a document.</summary>
         public string MessageText { get; set; } = string.Empty;

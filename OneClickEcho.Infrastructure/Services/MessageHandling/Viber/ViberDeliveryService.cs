@@ -17,6 +17,7 @@ using OneClickEcho.Domain.CampaignLeadAggregate.Enums;
 using OneClickEcho.Domain.CampaignLeadAggregate.Repositories;
 using OneClickEcho.Domain.Common;
 using OneClickEcho.Domain.Common.Repositories;
+using OneClickEcho.Domain.CompanyAggregate.Entities;
 using OneClickEcho.Domain.CompanyAggregate.Repositories;
 using OneClickEcho.Domain.CompanyAggregate.ValueObjects;
 using OneClickEcho.Domain.LeadAggregate.Repositories;
@@ -644,7 +645,8 @@ namespace OneClickEcho.Infrastructure.Services.MessageHandling.Viber
             IOptions<ViberSettings> viberSettings,
             IUnitOfWork unitOfWork,
             IViberSessionRepository sessionRepository,
-            IApiMessageRepository apiMessageRepository)
+            IApiMessageRepository apiMessageRepository,
+            ISenderRepository senderRepository)
         {
             List<Campaign> last49HoursViberTwoWayCampaigns = await campaignRepository.GetLast49HoursViberTwoWayCampaigns();
 
@@ -658,6 +660,8 @@ namespace OneClickEcho.Infrastructure.Services.MessageHandling.Viber
                 UserName = viberSettings.Value.Username,
                 Password = viberSettings.Value.Password
             };
+
+            await PullCustomerInitiatedAnswers(viberService, credentials, senderRepository, sessionRepository, unitOfWork);
             
             // get all answerable campaign leads to check
             List<CampaignLead> campaignLeads = await campaignLeadRepository
@@ -820,6 +824,111 @@ namespace OneClickEcho.Infrastructure.Services.MessageHandling.Viber
             }
 
             await unitOfWork.SaveChangesAsync();
+        }
+
+        /// <summary>
+        /// One Comtrade account returns every service. Answers consumes the rows, so each stored row is saved before the next.
+        /// </summary>
+        private static async Task PullCustomerInitiatedAnswers(
+            ViberService viberService,
+            ViberUserCredentials credentials,
+            ISenderRepository senderRepository,
+            IViberSessionRepository sessionRepository,
+            IUnitOfWork unitOfWork)
+        {
+            List<Sender> twoWaySenders;
+            try
+            {
+                twoWaySenders = await senderRepository.ListTwoWayViberAsync();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"{DateTime.UtcNow:O} [Viber Answers] Could not load two-way senders, so Answers was not called: {ex}");
+                return;
+            }
+
+            AnswerViberMessageResponseDto? response;
+            try
+            {
+                response = await viberService.Answers(new PullViberAnswersDto
+                {
+                    UserCredentials = credentials
+                });
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"{DateTime.UtcNow:O} [Viber Answers] Pull failed: {ex}");
+                return;
+            }
+
+            if (response is null)
+            {
+                Console.WriteLine($"{DateTime.UtcNow:O} [Viber Answers] Comtrade Answers returned no body.");
+                return;
+            }
+
+            HashSet<string> seenTokens = new(StringComparer.Ordinal);
+
+            foreach (ViberAnswer entry in response.ViberAnswers ?? [])
+            {
+                try
+                {
+                    if (!string.IsNullOrWhiteSpace(entry.MessageToken) && !seenTokens.Add(entry.MessageToken))
+                    {
+                        continue;
+                    }
+
+                    if (string.IsNullOrWhiteSpace(entry.Display) || string.IsNullOrWhiteSpace(entry.MSISDN))
+                    {
+                        Console.WriteLine($"{DateTime.UtcNow:O} [Viber Answers] Skipping row with missing Display or MSISDN. Token '{entry.MessageToken}'.");
+                        continue;
+                    }
+
+                    Sender? sender = MatchTwoWaySender(twoWaySenders, entry.Display);
+                    if (sender is null)
+                    {
+                        Console.WriteLine($"{DateTime.UtcNow:O} [Viber Answers] No two-way Viber sender for Display '{entry.Display.Trim()}'. Skipping token '{entry.MessageToken}', MSISDN '{entry.MSISDN}'.");
+                        continue;
+                    }
+
+                    await sessionRepository.RecordInboundAsync(
+                        sender.CompanyId,
+                        sender.Name,
+                        entry.MSISDN,
+                        entry.MessageText ?? string.Empty,
+                        ViberInboundMedia.Extract(entry),
+                        entry.MessageToken,
+                        entry.Received);
+                    await unitOfWork.SaveChangesAsync();
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"{DateTime.UtcNow:O} [Viber Answers] Failed to store inbound Display '{entry.Display}' token '{entry.MessageToken}': {ex}");
+                }
+            }
+        }
+
+        private static Sender? MatchTwoWaySender(IReadOnlyList<Sender> twoWaySenders, string display)
+        {
+            string wanted = display.Trim();
+            List<Sender> matches = twoWaySenders
+                .Where(sender => string.Equals(sender.Name.Trim(), wanted, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(sender => sender.CompanyId.Value)
+                .ThenBy(sender => sender.Id.Value)
+                .ToList();
+
+            if (matches.Count == 0)
+            {
+                return null;
+            }
+
+            if (matches.Count > 1)
+            {
+                Sender chosen = matches[0];
+                Console.WriteLine($"{DateTime.UtcNow:O} [Viber Answers] Display '{wanted}' matches {matches.Count} two-way Viber senders. Using company {chosen.CompanyId.Value}, sender '{chosen.Name}'.");
+            }
+
+            return matches[0];
         }
     }
 }

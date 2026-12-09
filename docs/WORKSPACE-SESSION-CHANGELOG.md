@@ -111,6 +111,22 @@
 
 ---
 
+## 36. Viber Answers — korisnik piše prvi (2026-12-08)
+
+- `ViberAnswersJob` (oko 1 min) i dalje radi `AnswersById` za kampanje, API poruke i sesijski odlazak. Dodat je jedan poziv `POST /ViberCTOC/ReceivingService.svc/json/Answers` samo sa `UserCredentials` (jedan Comtrade nalog, ne po kompaniji). Redovi se snimaju pre kraja prolaza; drugi poziv iste redove ne vraća.
+- `Display` se spaja sa Viber pošiljaocem `IsTwoWay` (ime, bez obzira na velika/mala slova). Ako nema takvog, red se preskače i ide u log, ostali redovi ostaju. Ako više dvosmernih ima isto ime, uzima se najmanji `CompanyId`, pa `SenderId`, i to se loguje. Telefon je `MSISDN`, ista normalizacija kao `RecordInboundAsync`. Isti `MessageToken` (i ako je već stigao preko `AnswersById`) se ne upisuje dvaput.
+- Sesija se otvara i kad nema prethodne kampanje ni API poruke. Lista `GET /api/app/viber-sessions` i nit već vraćaju takvu sesiju (jedna dolazna poruka je dovoljna); nije bilo filtera koji to krije.
+- Javno: `GET /api/viber/sessions?companyId=&apiPassword=&sender=` (`sender` opciono). Nema sesija → 200 i `[]`. Pogrešna lozinka → 401. Polja kao na dashboard listi: `id`, `sender`, `phoneNumber`, `isOpen`, `expiresAt`, `lastActivityAt`, `lastPreview`, `campaigns`. `GET /api/viber/session` i dalje nalazi tu sesiju po pošiljaocu i telefonu.
+- Tip **224** nije u `ViberSendMessageType` i nema značenje u repou. Odlazni tipovi ostaju 221, 306, 307, 802. `SessionId` se i dalje ne šalje u odgovoru; stiže kasnije preko Delivery. Word uputstva nisu dirana.
+
+## 35. API uputstvo 1.3 — anketa i preuzimanje slike (2026-12-04)
+
+- Anketa kod dvosmernog pošiljaoca: izabrana opcija stiže u sesiju (`direction` In, `body` je tekst opcije), ne u GET status.
+- Uputstvo 1.3 opisuje preuzimanje dolazne slike ili fajla: pun URL iz `media` ili `body`, običan GET, sačuvati pre `Expires`.
+- Isti tekst je u BULK Word fajlu i u `OneClick_Echo_API_Uputstvo_za_integraciju_SR.docx`.
+
+---
+
 ## 34. Viber sesija — slika umesto Viber linka (2026-12-03)
 
 - Dolazna slika stiže kao tekst `https://dl-media.viber.com/...jpg?...`. Dashboard je ispisivao tu adresu.

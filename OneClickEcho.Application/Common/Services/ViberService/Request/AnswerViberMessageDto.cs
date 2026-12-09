@@ -8,3 +8,9 @@ public class AnswerViberMessageDto
 
     public List<long> IDList { get; set; } = null!;
 }
+
+/// <summary>Account-wide Answers pull. Comtrade accepts credentials only; an id list would not belong on this call.</summary>
+public class PullViberAnswersDto
+{
+    public required ViberUserCredentials UserCredentials { get; set; }
+}

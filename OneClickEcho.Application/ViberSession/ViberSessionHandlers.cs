@@ -176,6 +176,21 @@ public class GetViberSessionByPhoneApiHandler(ICompanyRepository companies, IMed
     }
 }
 
+public class ListViberSessionsApiHandler(ICompanyRepository companies, IMediator mediator)
+    : IQueryHandler<ListViberSessionsApiQuery, List<ViberSessionListItemResponse>>
+{
+    public async Task<Result<List<ViberSessionListItemResponse>>> Handle(ListViberSessionsApiQuery query, CancellationToken cancellationToken)
+    {
+        if (!await companies.CompanyApiValidation(CompanyId.Create(query.CompanyId), query.ApiPassword, cancellationToken))
+        {
+            return Result.Failure<List<ViberSessionListItemResponse>>(new Error("Company.InvalidApiPassword", "The company api password is invalid."));
+        }
+
+        string? sender = string.IsNullOrWhiteSpace(query.Sender) ? null : query.Sender.Trim();
+        return await mediator.Send(new ListViberSessionsQuery(query.CompanyId, null, sender), cancellationToken);
+    }
+}
+
 public class SendViberSessionHandler(IViberSessionSender sender)
     : ICommandHandler<SendViberSessionCommand, ViberSessionResponse>
 {
