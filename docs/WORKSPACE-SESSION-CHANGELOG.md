@@ -111,6 +111,17 @@
 
 ---
 
+## 38. Viber Answers više ne guta odgovore (2026-12-11)
+
+- `Answers` preuzme sve još nepročitane poruke kupaca. Poziv je išao pre `AnswersById`, pa je odgovor na našu poruku nestajao ako se `Display` nije poklopio sa pošiljaocem.
+- Sada se prvo sačuvaju odgovori na naše poruke. `Answers` ostaje samo za poruku kojom kupac piše prvi. Ako nema nijednog dvosmernog pošiljaoca, `Answers` se ne zove.
+
+---
+
+## 37. API uputstvo 1.4 (2026-12-09)
+
+- Uputstvo je sada verzija 1.4: generički odeljak o sesiji koju korisnik otvara prvi i `GET /api/viber/sessions`. U primerima su zamenske oznake SERVICE-ID i ACCOUNT-ID. Isti tekst je u oba Word fajla.
+
 ## 36. Viber Answers — korisnik piše prvi (2026-12-08)
 
 - `ViberAnswersJob` (oko 1 min) i dalje radi `AnswersById` za kampanje, API poruke i sesijski odlazak. Dodat je jedan poziv `POST /ViberCTOC/ReceivingService.svc/json/Answers` samo sa `UserCredentials` (jedan Comtrade nalog, ne po kompaniji). Redovi se snimaju pre kraja prolaza; drugi poziv iste redove ne vraća.

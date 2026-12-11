@@ -661,8 +661,6 @@ namespace OneClickEcho.Infrastructure.Services.MessageHandling.Viber
                 Password = viberSettings.Value.Password
             };
 
-            await PullCustomerInitiatedAnswers(viberService, credentials, senderRepository, sessionRepository, unitOfWork);
-            
             // get all answerable campaign leads to check
             List<CampaignLead> campaignLeads = await campaignLeadRepository
                 .GetAnswerableCampaignLeadsForCampaignIdsAsync(
@@ -824,6 +822,10 @@ namespace OneClickEcho.Infrastructure.Services.MessageHandling.Viber
             }
 
             await unitOfWork.SaveChangesAsync();
+
+            // Answers consumes every not-yet-pulled inbound, including replies to our messages.
+            // Those replies are stored above via AnswersById. Only the remainder (customer wrote first) is left.
+            await PullCustomerInitiatedAnswers(viberService, credentials, senderRepository, sessionRepository, unitOfWork);
         }
 
         /// <summary>
@@ -847,6 +849,12 @@ namespace OneClickEcho.Infrastructure.Services.MessageHandling.Viber
                 return;
             }
 
+            if (twoWaySenders.Count == 0)
+            {
+                Console.WriteLine($"{DateTime.UtcNow:O} [Viber Answers] No two-way Viber sender is stored, so Answers was not called.");
+                return;
+            }
+
             AnswerViberMessageResponseDto? response;
             try
             {
@@ -867,9 +875,12 @@ namespace OneClickEcho.Infrastructure.Services.MessageHandling.Viber
                 return;
             }
 
+            List<ViberAnswer> rows = response.ViberAnswers ?? [];
+            Console.WriteLine($"{DateTime.UtcNow:O} [Viber Answers] Comtrade returned {rows.Count} row(s). Displays: {string.Join(", ", rows.Select(row => row.Display ?? "(none)").Distinct())}.");
+
             HashSet<string> seenTokens = new(StringComparer.Ordinal);
 
-            foreach (ViberAnswer entry in response.ViberAnswers ?? [])
+            foreach (ViberAnswer entry in rows)
             {
                 try
                 {
@@ -911,11 +922,26 @@ namespace OneClickEcho.Infrastructure.Services.MessageHandling.Viber
         private static Sender? MatchTwoWaySender(IReadOnlyList<Sender> twoWaySenders, string display)
         {
             string wanted = display.Trim();
+            string wantedKey = SenderKey(wanted);
             List<Sender> matches = twoWaySenders
-                .Where(sender => string.Equals(sender.Name.Trim(), wanted, StringComparison.OrdinalIgnoreCase))
+                .Where(sender => SenderKey(sender.Name) == wantedKey)
                 .OrderBy(sender => sender.CompanyId.Value)
                 .ThenBy(sender => sender.Id.Value)
                 .ToList();
+
+            if (matches.Count == 0 && wantedKey.Length >= 3)
+            {
+                matches = twoWaySenders
+                    .Where(sender =>
+                    {
+                        string nameKey = SenderKey(sender.Name);
+                        return nameKey.Contains(wantedKey, StringComparison.Ordinal) ||
+                               wantedKey.Contains(nameKey, StringComparison.Ordinal);
+                    })
+                    .OrderBy(sender => sender.CompanyId.Value)
+                    .ThenBy(sender => sender.Id.Value)
+                    .ToList();
+            }
 
             if (matches.Count == 0)
             {
@@ -929,6 +955,23 @@ namespace OneClickEcho.Infrastructure.Services.MessageHandling.Viber
             }
 
             return matches[0];
+        }
+
+        private static string SenderKey(string value)
+        {
+            Span<char> buffer = stackalloc char[value.Length];
+            int length = 0;
+            foreach (char character in value.Trim())
+            {
+                if (char.IsWhiteSpace(character))
+                {
+                    continue;
+                }
+
+                buffer[length++] = char.ToLowerInvariant(character);
+            }
+
+            return new string(buffer[..length]);
         }
     }
 }
