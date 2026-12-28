@@ -892,6 +892,8 @@ namespace OneClickEcho.Infrastructure.Services.MessageHandling.Viber
                 // Aggregate viber messages for every test phone number
                 foreach (ApiMessage apiMessage in dividedApiMessages[i])
                 {
+                    try
+                    {
                     ViberMessage viberMessage;
 
                     // 24 hours
@@ -910,7 +912,8 @@ namespace OneClickEcho.Infrastructure.Services.MessageHandling.Viber
                     int? apiVideoFileSize = apiMessage.ViberFileSize;
                     int? apiVideoDuration = apiMessage.ViberVideoDuration;
 
-                    if (apiMessage.ViberMedia is not null)
+                    if (apiMessage.ViberMedia is not null &&
+                        !MediaHelper.TryGetViberDocumentFileType(apiMessage.ViberMedia, out _))
                     {
                         CampaignMediaType mediaType = MediaHelper.GetMediaType(apiMessage.ViberMedia);
 
@@ -1095,6 +1098,32 @@ namespace OneClickEcho.Infrastructure.Services.MessageHandling.Viber
                                 Validity = validity
                             };
                             break;
+                        case ViberSendMessageType.OneWayFile:
+                        {
+                            if (string.IsNullOrEmpty(apiMessage.ViberMedia) ||
+                                !MediaHelper.TryGetViberDocumentFileType(apiMessage.ViberMedia, out string docFt))
+                            {
+                                throw new InvalidOperationException(
+                                    "Viber file message requires a document URL with an allowed extension.");
+                            }
+
+                            string fileUrl = ResolvePublicMediaUrl(uploadsBase, apiMessage.ViberMedia);
+                            viberMessage = new()
+                            {
+                                Display = apiMessage.Sender!,
+                                FileType = docFt,
+                                ButtonUrl = fileUrl,
+                                NameOfFile = FileNameFromStoredMedia(apiMessage.ViberMedia),
+                                MSISDN = apiMessage.PhoneNumber,
+                                MessageId = apiMessage.ViberMessageId,
+                                MessageType = messageType,
+                                Priority = 255,
+                                Tag = "tag",
+                                Validity = validity,
+                                Label = "promotion"
+                            };
+                            break;
+                        }
                         default:
                             throw new Exception("Unhandled message type");
                     }
@@ -1110,6 +1139,20 @@ namespace OneClickEcho.Infrastructure.Services.MessageHandling.Viber
                         apiMessage.ViberImageFormat,
                         apiMessage.ViberSurveyUiType);
                     viberMessages.Add(viberMessage);
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.WriteLine($"{DateTime.UtcNow:O} [API→Comtrade] Message {apiMessage.Id.Value} was not sent: {ex.Message}");
+                        apiMessage.ViberStatus = CampaignLeadViberStatus.Undelivered;
+                        apiMessage.ViberStatusDescription = "Poruka nije poslata ka provajderu: " + ex.Message;
+                        apiMessage.IsSent = true;
+                    }
+                }
+
+                if (viberMessages.Count == 0)
+                {
+                    await unitOfWork.SaveChangesAsync();
+                    continue;
                 }
 
                 // Send Viber messages to all test phone numbers in bulk

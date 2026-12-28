@@ -111,6 +111,13 @@
 
 ---
 
+## 39. API PDF više ne zaustavlja slanje (2026-12-28)
+
+- `POST /api/Message/Send` sa dokumentom u `viberMedia` (PDF i ostale dozvoljene ekstenzije) sada ide kao Comtrade 220. Ranije je `GetMediaType` bacao grešku, poruka ostajala na statusu 0, i isti prolaz nije slao ni ostale poruke te kompanije.
+- Poruka koja se ne može sastaviti dobija status 5 i ne zaustavlja ostatak reda.
+
+---
+
 ## 38. Viber Answers više ne guta odgovore (2026-12-11)
 
 - `Answers` preuzme sve još nepročitane poruke kupaca. Poziv je išao pre `AnswersById`, pa je odgovor na našu poruku nestajao ako se `Display` nije poklopio sa pošiljaocem.

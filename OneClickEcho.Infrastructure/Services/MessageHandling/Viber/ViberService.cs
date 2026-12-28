@@ -537,6 +537,11 @@ namespace OneClickEcho.Infrastructure.Services.MessageHandling.Viber
                 return ViberSendMessageType.OneWayTextButton; // 109
             }
 
+            if (hasMedia && MediaHelper.TryGetViberDocumentFileType(apiMessage.ViberMedia!, out _))
+            {
+                return ViberSendMessageType.OneWayFile; // 220, one-way, no caption
+            }
+
             // Video (230–233) when media extension is a known video type
             ViberSendMessageType videoType = DetermineVideoOutboundType(
                 apiMessage.ViberMedia,
