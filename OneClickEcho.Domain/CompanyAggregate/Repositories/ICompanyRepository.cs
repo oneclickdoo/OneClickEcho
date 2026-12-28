@@ -19,6 +19,8 @@ public interface ICompanyRepository : IRepository<Company, CompanyId>
     Task<List<string>> GetCompanyImagesAsync(CompanyId id, CancellationToken cancellationToken = default);
     
     Task<AnalyticsResults> GetAnalyticsResultsAsync(CompanyId id, DateTime? startDate, DateTime? endDate, CancellationToken cancellationToken = default);
+
+    Task<ViberUsageCounts> GetViberUsageCountsAsync(CompanyId id, DateTime startDate, DateTime endDate, CancellationToken cancellationToken = default);
     
     Task<bool> CompanyApiValidation(CompanyId id, string apiPassword, CancellationToken cancellationToken = default);
 
@@ -63,4 +65,44 @@ public class AnalyticsResults
 
     /// <summary>Viber status Delivered (3) only — isporučeno na uređaj (bez Seen/Clicked u istom broju).</summary>
     public int ViberDeliveredOnly { get; set; } = 0;
+}
+
+/// <summary>Viber message counts for one company and period. Used by the public API usage endpoint.</summary>
+public class ViberUsageCounts
+{
+    public int ApiTotal { get; set; }
+    public int ApiSent { get; set; }
+    public int ApiDelivered { get; set; }
+    public int ApiUndelivered { get; set; }
+    public int ApiPending { get; set; }
+
+    public int CampaignSent { get; set; }
+    public int CampaignDelivered { get; set; }
+    public int CampaignUndelivered { get; set; }
+
+    public int SessionOutboundSent { get; set; }
+    public int SessionBilledAsPromotion { get; set; }
+    public int SessionBilledAsSession { get; set; }
+
+    public int TestDelivered { get; set; }
+
+    public int TotalMessages { get; set; }
+
+    public List<ViberUsageCountryCounts> ByCountry { get; set; } = [];
+}
+
+public class ViberUsageCountryCounts
+{
+    public string CountryCode { get; set; } = string.Empty;
+    public string CountryName { get; set; } = string.Empty;
+    public string DialCode { get; set; } = string.Empty;
+    public int ApiTotal { get; set; }
+    public int ApiSent { get; set; }
+    public int ApiDelivered { get; set; }
+    public int ApiUndelivered { get; set; }
+    public int ApiPending { get; set; }
+    public int SessionOutboundSent { get; set; }
+    public int SessionBilledAsSession { get; set; }
+    public int SessionBilledAsPromotion { get; set; }
+    public int TotalMessages { get; set; }
 }

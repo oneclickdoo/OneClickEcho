@@ -297,7 +297,8 @@
       "dangerZoneTitle": "Zona rizika",
       "dangerZoneDescription": "Upravljaj opštim podešavanjima. Kontaktiraj sistem administratora za više informacija.",
       "deleteLeadListTitle": "Obriši listu lead-ova",
-      "deleteLeadListWarning": "Lista lead-ova će biti trajno obrisana."
+      "deleteLeadListWarning": "Lista će biti obrisana. Leadovi ostaju u tabu Leadovi.",
+      "deleteLeadListConfirm": "Obrisati listu \"{name}\"? Leadovi se ne brišu."
     },
     "companyUsersModal": {
       "updateUser": "Izmena korisnika",
@@ -965,6 +966,7 @@
       "name": "Naziv",
       "createdAt": "Kreirano",
       "edit": "Izmeni",
+      "delete": "Obriši",
       "searchByNamePlaceholder": " nazivu"
     }
   },

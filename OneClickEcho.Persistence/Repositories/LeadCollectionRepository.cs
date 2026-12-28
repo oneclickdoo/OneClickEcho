@@ -4,6 +4,7 @@ using OneClickEcho.Domain.CampaignAggregate.ValueObjects;
 using OneClickEcho.Domain.Common.Queries;
 using OneClickEcho.Domain.LeadAggregate;
 using OneClickEcho.Domain.LeadCollectionAggregate;
+using OneClickEcho.Domain.LeadCollectionAggregate.Entities;
 using OneClickEcho.Domain.LeadCollectionAggregate.Repositories;
 using OneClickEcho.Domain.LeadCollectionAggregate.ValueObjects;
 using OneClickEcho.Persistence.Common;
@@ -124,6 +125,23 @@ public class LeadCollectionRepository(ApplicationDbContext dbContext) : ILeadCol
 
     public void Remove(LeadCollection leadCollection)
     {
+        _dbContext.Set<LeadCollection>().Remove(leadCollection);
+    }
+
+    public async Task RemoveKeepingLeadsAsync(LeadCollection leadCollection, CancellationToken cancellationToken = default)
+    {
+        LeadCollectionId id = leadCollection.Id;
+
+        List<CampaignLeadCollection> campaignLinks = await _dbContext.Set<CampaignLeadCollection>()
+            .Where(x => x.LeadCollectionId == id)
+            .ToListAsync(cancellationToken);
+        _dbContext.RemoveRange(campaignLinks);
+
+        List<LeadAssignment> assignments = await _dbContext.LeadAssignments
+            .Where(x => x.LeadCollectionId == id)
+            .ToListAsync(cancellationToken);
+        _dbContext.LeadAssignments.RemoveRange(assignments);
+
         _dbContext.Set<LeadCollection>().Remove(leadCollection);
     }
 }

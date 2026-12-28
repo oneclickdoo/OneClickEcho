@@ -64,6 +64,14 @@ export const CollectionSettingsTab = (props: ICollectionSettingsTabProps) => {
     };
 
     const handleDelete = async () => {
+        const confirmed = window.confirm(
+            tCommon("collectionSettings.deleteLeadListConfirm", { name: props.collection.collectionName })
+        );
+
+        if (!confirmed) {
+            return;
+        }
+
         setIsLoading(true);
 
         try {

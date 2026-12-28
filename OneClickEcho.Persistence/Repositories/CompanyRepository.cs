@@ -1,9 +1,13 @@
 using Microsoft.EntityFrameworkCore;
+using OneClickEcho.Domain.ApiMessageAggregate.Enums;
 using OneClickEcho.Domain.CampaignAggregate.Enums;
+using OneClickEcho.Domain.CampaignLeadAggregate.Enums;
+using OneClickEcho.Domain.Common;
 using OneClickEcho.Domain.Common.Queries;
 using OneClickEcho.Domain.CompanyAggregate;
 using OneClickEcho.Domain.CompanyAggregate.Repositories;
 using OneClickEcho.Domain.CompanyAggregate.ValueObjects;
+using OneClickEcho.Domain.ViberSessionAggregate.Enums;
 using OneClickEcho.Persistence.Common;
 using Serilog;
 
@@ -170,6 +174,160 @@ public class CompanyRepository(ApplicationDbContext dbContext) : ICompanyReposit
             Log.Error(ex, "An error occurred while retrieving analytics results for CompanyId: {CompanyId}", id.Value);
             throw;
         }
+    }
+
+    public async Task<ViberUsageCounts> GetViberUsageCountsAsync(
+        CompanyId id,
+        DateTime startDate,
+        DateTime endDate,
+        CancellationToken cancellationToken = default)
+    {
+        var apiGroups = await _dbContext.ApiMessages.AsNoTracking()
+            .Where(m => m.CompanyId == id
+                && m.MessageType == ApiMessageType.Viber
+                && m.CreatedAt >= startDate
+                && m.CreatedAt <= endDate)
+            .GroupBy(m => m.PhoneNumber)
+            .Select(g => new
+            {
+                PhoneNumber = g.Key,
+                Total = g.Count(),
+                Sent = g.Count(m => m.IsSent),
+                Delivered = g.Count(m =>
+                    m.ViberStatus == CampaignLeadViberStatus.Delivered
+                    || m.ViberStatus == CampaignLeadViberStatus.Seen
+                    || m.ViberStatus == CampaignLeadViberStatus.Clicked),
+                Undelivered = g.Count(m => m.ViberStatus == CampaignLeadViberStatus.Undelivered),
+                Pending = g.Count(m =>
+                    m.ViberStatus == CampaignLeadViberStatus.None
+                    || m.ViberStatus == CampaignLeadViberStatus.Received
+                    || m.ViberStatus == CampaignLeadViberStatus.Pending)
+            })
+            .ToListAsync(cancellationToken);
+
+        int apiTotal = apiGroups.Sum(m => m.Total);
+        int apiSent = apiGroups.Sum(m => m.Sent);
+        int apiDelivered = apiGroups.Sum(m => m.Delivered);
+        int apiUndelivered = apiGroups.Sum(m => m.Undelivered);
+        int apiPending = apiGroups.Sum(m => m.Pending);
+
+        var campaignLeads =
+            from lead in _dbContext.CampaignLeads.AsNoTracking()
+            join campaign in _dbContext.Campaigns.AsNoTracking() on lead.CampaignId equals campaign.Id
+            where campaign.CompanyId == id
+                && campaign.Status == CampaignStatus.Done
+                && campaign.SendingDatetime >= startDate
+                && campaign.SendingDatetime <= endDate
+            select lead;
+
+        int campaignSent = await campaignLeads.CountAsync(
+            l => l.ViberStatus != CampaignLeadViberStatus.None && l.ViberStatus != CampaignLeadViberStatus.Received,
+            cancellationToken);
+        int campaignDelivered = await campaignLeads.CountAsync(
+            l => l.ViberStatus == CampaignLeadViberStatus.Delivered
+                || l.ViberStatus == CampaignLeadViberStatus.Seen
+                || l.ViberStatus == CampaignLeadViberStatus.Clicked,
+            cancellationToken);
+        int campaignUndelivered = await campaignLeads.CountAsync(
+            l => l.ViberStatus == CampaignLeadViberStatus.Undelivered,
+            cancellationToken);
+
+        var sessionGroups = await (
+            from message in _dbContext.ViberSessionMessages.AsNoTracking()
+            join session in _dbContext.ViberSessions.AsNoTracking() on message.SessionId equals session.Id
+            where session.CompanyId == id
+                && message.Direction == ViberSessionDirection.Out
+                && message.IsSent
+                && message.CreatedAt >= startDate
+                && message.CreatedAt <= endDate
+            group message by session.PhoneNumber
+            into g
+            select new
+            {
+                PhoneNumber = g.Key,
+                OutboundSent = g.Count(),
+                BilledAsPromotion = g.Count(m => m.BilledAsPromotion)
+            }
+        ).ToListAsync(cancellationToken);
+
+        int sessionOutboundSent = sessionGroups.Sum(m => m.OutboundSent);
+        int sessionBilledAsPromotion = sessionGroups.Sum(m => m.BilledAsPromotion);
+
+        int testDelivered = await _dbContext.TestMessages.AsNoTracking()
+            .CountAsync(
+                t => t.CompanyId == id
+                    && t.CreatedAt >= startDate
+                    && t.CreatedAt <= endDate
+                    && t.IsDelivered
+                    && t.IsViber,
+                cancellationToken);
+
+        Dictionary<string, ViberUsageCountryCounts> byCountry = new(StringComparer.Ordinal);
+
+        foreach (var row in apiGroups)
+        {
+            ViberUsageCountryCounts bucket = CountryBucket(byCountry, row.PhoneNumber);
+            bucket.ApiTotal += row.Total;
+            bucket.ApiSent += row.Sent;
+            bucket.ApiDelivered += row.Delivered;
+            bucket.ApiUndelivered += row.Undelivered;
+            bucket.ApiPending += row.Pending;
+        }
+
+        foreach (var row in sessionGroups)
+        {
+            ViberUsageCountryCounts bucket = CountryBucket(byCountry, row.PhoneNumber);
+            bucket.SessionOutboundSent += row.OutboundSent;
+            bucket.SessionBilledAsPromotion += row.BilledAsPromotion;
+            bucket.SessionBilledAsSession += row.OutboundSent - row.BilledAsPromotion;
+        }
+
+        List<ViberUsageCountryCounts> countries = byCountry.Values
+            .Select(c =>
+            {
+                c.TotalMessages = c.ApiTotal + c.SessionOutboundSent;
+                return c;
+            })
+            .OrderByDescending(c => c.TotalMessages)
+            .ThenBy(c => c.CountryCode, StringComparer.Ordinal)
+            .ToList();
+
+        return new ViberUsageCounts
+        {
+            ApiTotal = apiTotal,
+            ApiSent = apiSent,
+            ApiDelivered = apiDelivered,
+            ApiUndelivered = apiUndelivered,
+            ApiPending = apiPending,
+            CampaignSent = campaignSent,
+            CampaignDelivered = campaignDelivered,
+            CampaignUndelivered = campaignUndelivered,
+            SessionOutboundSent = sessionOutboundSent,
+            SessionBilledAsPromotion = sessionBilledAsPromotion,
+            SessionBilledAsSession = sessionOutboundSent - sessionBilledAsPromotion,
+            TestDelivered = testDelivered,
+            TotalMessages = apiTotal + sessionOutboundSent,
+            ByCountry = countries
+        };
+    }
+
+    private static ViberUsageCountryCounts CountryBucket(
+        Dictionary<string, ViberUsageCountryCounts> byCountry,
+        string phoneNumber)
+    {
+        PhoneCountry country = PhoneCountryHelper.Resolve(phoneNumber);
+        if (!byCountry.TryGetValue(country.CountryCode, out ViberUsageCountryCounts? bucket))
+        {
+            bucket = new ViberUsageCountryCounts
+            {
+                CountryCode = country.CountryCode,
+                CountryName = country.CountryName,
+                DialCode = country.DialCode
+            };
+            byCountry[country.CountryCode] = bucket;
+        }
+
+        return bucket;
     }
 
     public async Task<bool> CompanyApiValidation(CompanyId id, string apiPassword, CancellationToken cancellationToken = default)

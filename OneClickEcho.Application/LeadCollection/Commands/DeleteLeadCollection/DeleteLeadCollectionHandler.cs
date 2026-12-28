@@ -25,7 +25,7 @@ public class DeleteLeadCollectionHandler(ILeadCollectionRepository leadCollectio
             ));
         }
 
-        _leadCollectionRepository.Remove(leadCollection);
+        await _leadCollectionRepository.RemoveKeepingLeadsAsync(leadCollection, cancellationToken);
 
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 

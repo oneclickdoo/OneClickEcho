@@ -6,6 +6,7 @@ using OneClickEcho.App.Infrastructure.Utils;
 using OneClickEcho.Application.ApiMessage.Commands.SendApiMessage;
 using OneClickEcho.Application.ApiMessage.Queries.GetApiMessageStatus;
 using OneClickEcho.Application.ApiMessage.Queries.GetApiMessages;
+using OneClickEcho.Application.ApiMessage.Queries.GetApiViberUsage;
 using OneClickEcho.Application.Lead.Queries.GetBlockedPhones;
 using OneClickEcho.Domain.Common.Shared;
 
@@ -86,6 +87,45 @@ public class ApiMessageController(IMediator mediator) : ApiController(mediator)
 
         return Ok(response.Value);
     }
+
+    /// <summary>
+    /// Current Viber usage for this company. Same auth as Send: companyId + apiPassword.
+    /// fromDate/toDate (or startDate/endDate) limit the count to those days, inclusive.
+    /// Without dates, the period is the current UTC month through now.
+    /// </summary>
+    [HttpGet("usage"), IgnoreAntiforgeryToken, Produces("application/json")]
+    public async Task<IActionResult> GetApiViberUsage(
+        [FromQuery] Guid companyId,
+        [FromQuery] string apiPassword,
+        [FromQuery] string? startDate,
+        [FromQuery] string? endDate,
+        [FromQuery] string? fromDate,
+        [FromQuery] string? toDate,
+        CancellationToken cancellationToken)
+    {
+        Result<GetApiViberUsageResponse> response = await Mediator.Send(
+            new GetApiViberUsageQuery(
+                companyId,
+                apiPassword ?? string.Empty,
+                FirstDate(fromDate, startDate),
+                FirstDate(toDate, endDate)),
+            cancellationToken);
+
+        if (!response.IsSuccess)
+        {
+            if (response.Error.Code == "ApiMessage.InvalidPeriod")
+            {
+                return BadRequest(response.Error);
+            }
+
+            return Unauthorized(response.Error);
+        }
+
+        return Ok(response.Value);
+    }
+
+    private static string? FirstDate(string? preferred, string? fallback) =>
+        string.IsNullOrWhiteSpace(preferred) ? fallback : preferred;
     
     [HttpGet, Produces("application/json")]
     public async Task<IActionResult> GetApiMessages([FromQuery] PagedQueryParams pagedQueryParams, CancellationToken cancellationToken)

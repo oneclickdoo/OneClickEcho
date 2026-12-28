@@ -297,7 +297,8 @@
       "dangerZoneTitle": "Danger zone",
       "dangerZoneDescription": "Manage general settings. Contact the system administrator for more info.",
       "deleteLeadListTitle": "Delete lead list",
-      "deleteLeadListWarning": "The lead list will be permanently deleted."
+      "deleteLeadListWarning": "The list will be deleted. Leads stay in the Leads tab.",
+      "deleteLeadListConfirm": "Delete the list \"{name}\"? Leads are kept."
     },
     "companyUsersModal": {
       "updateUser": "Edit user",
@@ -965,6 +966,7 @@
       "name": "Name",
       "createdAt": "Created at",
       "edit": "Edit",
+      "delete": "Delete",
       "searchByNamePlaceholder": "Search by name..."
     }
   },

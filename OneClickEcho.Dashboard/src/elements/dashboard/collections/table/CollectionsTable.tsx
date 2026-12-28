@@ -30,6 +30,8 @@ import { DataTablePagination } from "@/components/data-table/DataTablePagination
 import { DataTableRowActions } from "@/components/data-table/DataTableRowActions";
 
 import { CollectionDto, fetchCollectionsData } from "../fetchData";
+import { deleteCollection } from "../../singleCollection/fetchData";
+import { useToast } from "@/lib/useToast";
 
 export function CollectionsTable() {
     const t = useTranslations("Collections");
@@ -43,6 +45,7 @@ export function CollectionsTable() {
 
     const router = useRouter();
     const { dashboardManager, authFetch } = useAuth();
+    const { toast } = useToast();
     const [filterManager] = useState(() => new FilterManager(dashboardManager!.currentCompany!.companyId));
 
     const dataQuery = useQuery({
@@ -52,6 +55,37 @@ export function CollectionsTable() {
     });
 
     const searchbarRef = useRef<{ resetInput: () => void }>(null);
+
+    const handleDelete = async (collection: CollectionDto) => {
+        const confirmed = window.confirm(
+            tCommon("collectionSettings.deleteLeadListConfirm", { name: collection.collectionName })
+        );
+
+        if (!confirmed) {
+            return;
+        }
+
+        try {
+            await deleteCollection(collection.leadCollectionId, authFetch);
+            await dataQuery.refetch();
+
+            toast({
+                title: tCommon("toasts.success"),
+                description: tCommon("toasts.leadListDeleted"),
+                variant: "success",
+                duration: 2000
+            });
+        } catch (e) {
+            console.error(e);
+
+            toast({
+                title: tCommon("toasts.error"),
+                description: tCommon("errors.unexpected"),
+                variant: "error",
+                duration: 2000
+            });
+        }
+    };
 
     const dtf = useMemo(() => {
         const intlLocale = locale === "sr" ? "sr-RS" : "en-US";
@@ -109,11 +143,14 @@ export function CollectionsTable() {
                         onEdit={() => {
                             router.push(withLocale(locale, `/collections/${row.original.leadCollectionId}`));
                         }}
+                        onDelete={() => {
+                            void handleDelete(row.original);
+                        }}
                     />
                 )
             })
         ],
-        [columnHelper, dtf, locale, router, t]
+        [columnHelper, dtf, locale, router, t, tCommon, authFetch, dataQuery, toast]
     );
 
     const table = useReactTable({

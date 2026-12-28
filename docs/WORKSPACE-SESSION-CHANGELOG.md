@@ -111,6 +111,13 @@
 
 ---
 
+## 40. Brisanje liste leadova i API potrošnja Vibera (2026-12-28)
+
+- Lista leadova na dashboardu ima akciju Obriši. Briše se lista, članstvo i veza sa kampanjom. Sami leadovi ostaju. Lead se i dalje briše samo u tabu Leadovi: Izmeni, pa Obriši.
+- Javni `GET /api/Message/usage?companyId&apiPassword` vraća samo brojeve, ne listu poruka. Period je `fromDate`/`toDate` ili `startDate`/`endDate`, oba dana uključena. Bez datuma važi tekući mesec. API poruke i sesije su odvojene, uz `totalMessages`. `byCountry` deli te poruke po pozivnom broju. Cena po zemlji nije u sistemu, pa se iznos ne računa.
+
+---
+
 ## 39. API PDF više ne zaustavlja slanje (2026-12-28)
 
 - `POST /api/Message/Send` sa dokumentom u `viberMedia` (PDF i ostale dozvoljene ekstenzije) sada ide kao Comtrade 220. Ranije je `GetMediaType` bacao grešku, poruka ostajala na statusu 0, i isti prolaz nije slao ni ostale poruke te kompanije.

@@ -32,6 +32,9 @@ public interface ILeadCollectionRepository : IRepository<LeadCollection, LeadCol
     void Add(LeadCollection leadCollection);
 
     void Remove(LeadCollection leadCollection);
+
+    /// <summary>Removes the list, its memberships, and campaign links. Lead rows stay.</summary>
+    Task RemoveKeepingLeadsAsync(LeadCollection leadCollection, CancellationToken cancellationToken = default);
 }
 
 public record LeadCollectionCountDto(
